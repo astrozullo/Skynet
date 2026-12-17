@@ -5,6 +5,8 @@ Un controllo è una relazione fra due espressioni, per esempio  2*risultato + a 
 - Relazioni: =  <  >  <=  >=   (== vale come =).
 - Operazioni: + - * / ^ (potenza, anche **), parentesi, numeri con il punto decimale,
   funzioni abs sqrt sin cos tan exp log floor min max, costante pi.
+- Dalla 0.7.5: se(condizione, A, B) vale A dove la condizione è vera e B altrove; la condizione è un solo confronto
+  fra due espressioni con < > <= >= (per esempio se(q > 100, 0.8*q*p, q*p)). I confronti sono ammessi solo lì.
 Le espressioni sono lette con il modulo ast di Python e una lista bianca di nodi:
 nessun altro nome, attributo, indice o chiamata è ammesso, quindi non si può eseguire codice.
 
@@ -23,6 +25,8 @@ RISULTATO = 'risultato'
 RELAZIONI = ('<=', '>=', '==', '=', '<', '>')
 OPERAZIONI = {ast.Add: np.add, ast.Sub: np.subtract, ast.Mult: np.multiply, ast.Div: np.divide, ast.Pow: np.power}
 TOLLERANZA = 1e-9
+SE = 'se'
+CONFRONTI = {ast.Lt: np.less, ast.Gt: np.greater, ast.LtE: np.less_equal, ast.GtE: np.greater_equal}
 
 # Griglia per cercare le soluzioni: fitta vicino allo zero, rada fino a un milione.
 _g = np.r_[np.linspace(-100, 100, 4001), np.logspace(-6, 6, 400), -np.logspace(-6, 6, 400), 0.]
@@ -37,7 +41,7 @@ def _compila(testo, nomi):
     testo = testo.strip()
     if not testo:
         raise ErroreControllo('espressione vuota')
-    if ',' in testo.replace(' ', '') and not any(f + '(' in testo.replace(' ', '') for f in ('min', 'max')):
+    if ',' in testo.replace(' ', '') and not any(f + '(' in testo.replace(' ', '') for f in ('min', 'max', SE)):
         raise ErroreControllo('usa il punto per i decimali')
     try:
         albero = ast.parse(testo.replace('^', '**'), mode='eval')
@@ -64,6 +68,17 @@ def _compila(testo, nomi):
         if isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.USub, ast.UAdd)):
             controlla(n.operand)
             return
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == SE and not n.keywords:
+            if len(n.args) != 3:
+                raise ErroreControllo('se vuole 3 argomenti: se(condizione, valore se vera, valore se falsa)')
+            cond = n.args[0]
+            if not (isinstance(cond, ast.Compare) and len(cond.ops) == 1 and type(cond.ops[0]) in CONFRONTI):
+                raise ErroreControllo('la condizione di se deve essere un solo confronto con < > <= >=')
+            controlla(cond.left)
+            controlla(cond.comparators[0])
+            controlla(n.args[1])
+            controlla(n.args[2])
+            return
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in FUNZIONI and not n.keywords:
             atteso = 2 if n.func.id in ('min', 'max') else 1
             if len(n.args) != atteso:
@@ -86,6 +101,10 @@ def _compila(testo, nomi):
         if isinstance(n, ast.UnaryOp):
             v = valuta(n.operand, env)
             return -v if isinstance(n.op, ast.USub) else v
+        if n.func.id == SE:
+            c = n.args[0]
+            vera = CONFRONTI[type(c.ops[0])](valuta(c.left, env), valuta(c.comparators[0], env))
+            return np.where(vera, valuta(n.args[1], env), valuta(n.args[2], env))
         return FUNZIONI[n.func.id](*(valuta(a, env) for a in n.args))
     return (lambda env: valuta(albero, env)), usati
 

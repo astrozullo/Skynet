@@ -1,4 +1,4 @@
-# Skynet 0.7.4: note di passaggio (17/12/2026)
+# Skynet 0.7.5: note di passaggio (17/12/2026)
 
 Per chi riprende il lavoro in un altro progetto. Qui sta quello che serve per capire dove siamo, cosa funziona, cosa è a metà e cosa fare attenzione. I dettagli sono in `CLAUDE.md` (stato e regole), `LEGGIMI.md` (descrizione), `LINGUAGGIO.md` (comandi) e `risultati/` (esperimenti).
 
@@ -9,7 +9,7 @@ Prototipo che trova formule a partire da esempi o da regole (controlli), dialoga
 - `skynet.py` (sessione e comandi), `finestra.py` / `Skynet.pyw` (finestra), `motore.py` (ricerca, classifica dei pezzi), `parallelo.py` (ricerca su più processi, nuovo nella 0.7), `scomposizione.py` (scomposizione a gradini, nuovo nella 0.7.3), `memoria.py`, `controllo.py`, `verifica.py`.
 - File GENESI **da non modificare**: `nucleo13.py`, `nucleo14.py`, `memoria16.py`, `dati/rete13.npz` (SHA-256 nel LEGGIMI).
 - `memoria_skynet.json`: **la memoria vera dell'utente** (dal 17/12/2026 ci entrano le formule confermate, con le regole di `CLAUDE.md`: copia di sicurezza prima, solo `stato superata`, prova prima su una copia); non svuotare né sovrascrivere; una sola sessione per file (nessun blocco).
-- `test_skynet.py` (73 test, circa 110 s), `strumenti/` (harness degli esperimenti), `risultati/` (esiti `.jsonl` e relazioni), `esempi/`.
+- `test_skynet.py` (77 test, circa 139 s), `strumenti/` (harness degli esperimenti), `risultati/` (esiti `.jsonl` e relazioni), `esempi/`.
 - Cartelle nascoste: `.librerie_terze\ELENCO_LIBRERIE.md` (registro librerie: l'unica di terzi è `numpy` 2.4.6) e `.copie\` (copie di sicurezza: 0.5.1, 0.6.4, 0.7.0, 0.7.1 e la memoria prima del 17/12/2026).
 
 ## Regole che valgono (dal CLAUDE.md globale dell'utente e dal progetto)
@@ -18,6 +18,7 @@ Prototipo che trova formule a partire da esempi o da regole (controlli), dialoga
 - Non scrivere come verificato ciò che non lo è stato. Rispondere in italiano.
 
 ## Stato (cosa funziona, provato)
+- **0.7.5**: condizioni se/allora: `se(condizione, A, B)` nei controlli; la scomposizione trova la soglia su un ingresso e cerca i rami a parte; formula `(x < s) ? A : B`. Prove: sui 6 compiti scritti prima 4/6 al primo giro, 6/6 dopo due correzioni; sui 4 compiti nuovi scritti dopo 3/4 al primo giro (un errore interno), 4/4 dopo la correzione; circa 7 s a compito con `tempo 60`; la serie della 0.7.4 resta 7/8 con le stesse formule e nessuna soglia trovata. 77 test. Limiti: solo con un controllo, soglia su un solo ingresso, una condizione semplice; i compiti di prova sono diventati casi di sviluppo (servono compiti veri dell'utente).
 - **0.7.4**: scomposizione con termine misto (f = G(a) + H(b) + k*a*b, 2 ingressi) e motivo «completamenti» corretto nella ricerca parallela. Serie sul PC (7 compiti + toroide, 60 s, copia della memoria, `registro\2026-12-17_1700_scomposizione_074`): 7/8 superati; massa_tronco_cono ora risolto in 5,3 s come (((gradino(D) + gradino(d) + 0.261799*D*d) * rho) * h); lunghezza_cinghia resta senza soluzione, senza falsi successi. Tetto dei completamenti a 300M provato e scartato.
 - **0.7.3**: scomposizione a gradini con un controllo (comando `scomponi`, predefinito sì; se non riesce, ricerca normale). 7 compiti della prova del 17/12 più il toroide, 60 s, copia della memoria a 12 formule (`registro\2026-12-17_1600_scomposizione_073`): 6/8 superati (potenza_taglio, tempo_tornitura, energia_totale chiusi in 5,0 s compresa la ricerca di alternative; volume_sfera_cava 7,4 s; momento_inerzia_tubo 15,6 s; volume_toroide 5,0 s), non risolti massa_tronco_cono (scomposto in ((gradino(D, d) * rho) * h), il gradino non si trova, poi ricerca normale ferma a 44,9 s) e lunghezza_cinghia (nessuna forma, ricerca normale, 21,5 s). Prima, nella prova a parte (`prova_scomposizione.py`, condizioni senza/fila): senza scomposizione 3/7, a gradini 5/7, nessun compito perso. Il parallelo a sotto-Skynet è stato provato e scartato.
 - **0.7.2**: 9 mosse di serie (scelta dell'utente: sulle serie 4 compiti persi e 1 guadagnato, ricerca più lenta; in cambio formule fino a 9 mosse senza pezzi), limite al controllo «annidato» (con pezzi a 4 argomenti costava minuti), memoria vera con 5 formule nuove (12 in tutto). 67 test superati sul PC dell'utente. Dettagli in `CLAUDE.md`.

@@ -21,11 +21,12 @@ import scomposizione
 from motore import sostituisci
 from time import perf_counter
 
-VERSIONE = '0.7.4'
+VERSIONE = '0.7.5'
 MAX_INGRESSI = 4      # dalla 0.7.1 (prima 3); il motore non ha un limite proprio, il tetto vero sono le 7 mosse
 QUI = Path(__file__).resolve().parent
 SEZIONI = ('esempio', 'verifica', 'prova')
 MODI = ('mista', 'base', 'spenta')
+PROVA_SENZA_SOGLIE = 2.  # dalla 0.7.5: secondi del tentativo senza soglie quando la scomposizione ne trova una
 AUTO_ESEMPI = 6        # esempi generati dal controllo
 AUTO_VERIFICA = 20     # punti di verifica generati dal controllo (metà semplici, metà casuali)
 MAX_AUTO = 10          # alternative decise dal controllo per ogni cerca
@@ -582,20 +583,53 @@ class Sessione:
         albero = scomposizione.scomponi(F, np.random.default_rng(1), c.intervallo, diviso=c.esteso)
         if albero[0] == 'gradino':
             return [dict(tipo='ok', messaggio='scomposizione: nessuna forma riconosciuta, ricerca normale')]
+        out = []
+        if any(n[0] == 'tratti' for n in self._nodi(albero)):
+            # Dalla 0.7.5: con una soglia, prima un tentativo breve sul compito intero, senza soglie: una formula corta
+            # come fabs(x) è a tratti ma si scrive meglio senza se. (Non la scomposizione senza soglie: le sue prove di
+            # forma su pochi punti casuali possono non vedere la soglia, per esempio |x| preso per x.)
+            prima = ('gradino', F)
+            out.append(dict(tipo='ok', messaggio='scomposizione: trovata una soglia; prima %.3g s sul compito intero '
+                                                 'senza soglie' % min(PROVA_SENZA_SOGLIE, c.tempo)))
+            if self._risolvi_albero(c, prima, min(PROVA_SENZA_SOGLIE, c.tempo), out, minimo=.2):
+                # La scomposizione senza soglie prova le forme su pochi punti casuali: può non vedere un tratto stretto.
+                # La formula vale solo se torna anche da entrambi i lati di ogni soglia trovata.
+                P = scomposizione.punti_ai_lati(albero, np.random.default_rng(4), c.intervallo)
+                if all(scomposizione._uguale(F(p), self._valuta(c, c.formula, p)) for p in P):
+                    return out
+                out.append(dict(tipo='ok', messaggio='scomposizione: la formula senza soglie non torna vicino alla '
+                                                     'soglia, si passa alle soglie'))
+                c.formula = c.composta = c.origine = None
+                c.pezzi_scelti = []
+        self._risolvi_albero(c, albero, max(c.tempo - (perf_counter() - t0), 1.), out)
+        return out
+
+    def _risolvi_albero(self, c, albero, tempo, out, minimo=1.):
+        """Cerca i gradini dell'albero (tempo diviso fra loro) e, se tutti riescono, ricompone la formula in c.
+        Restituisce True se c.formula è stata impostata."""
+        t0 = perf_counter()
         descr = scomposizione.descrivi(albero, c.nomi)
-        out = [dict(tipo='ok', messaggio='scomposizione: %s' % descr)]
+        if albero[0] != 'gradino':
+            out.append(dict(tipo='ok', messaggio='scomposizione: %s' % descr))
         gradi = scomposizione.gradini(albero)
+        if any(not G.ingressi for G in gradi):
+            out.append(dict(tipo='ok', messaggio='scomposizione: una parte non si calcola, ricerca normale'))
+            return False
         formule, composte, scelti, cpu = {}, {}, [], 0.
         for i, G in enumerate(gradi):
             nomi = [c.nomi[j] for j in G.ingressi]
             s = Compito('gradino%d' % (i + 1), nomi)
             s.costanti, s.esteso, s.modo, s.pezzi = list(c.costanti), c.esteso, c.modo, list(c.pezzi)
             s.scuola, s.scuola_diretta, s.domande = c.scuola, c.scuola_diretta, 0
-            s.tempo = max((c.tempo - (perf_counter() - t0)) / (len(gradi) - i), 1.)
-            S = sonde(len(nomi), set(), massimo=200, limiti=c.intervallo)
+            s.tempo = max((tempo - (perf_counter() - t0)) / (len(gradi) - i), minimo)
+            # dalla 0.7.5 un gradino può essere ristretto a un lato di una soglia: punti solo nel suo dominio
+            dom = [G.limiti(j, c.intervallo) for j in G.ingressi]
+            dentro = lambda p: all(lo <= v <= hi for v, (lo, hi) in zip(p, dom))
+            S = sonde(len(nomi), set(), massimo=4000 if G.dominio else 200, limiti=c.intervallo)
             rng = np.random.default_rng(i + 7)
-            casuali = [tuple(float(v) for v in np.round(rng.uniform(*c.intervallo, len(nomi)), 2) + 0.) for _ in range(30)]
-            semplici = [tuple(float(v) for v in S[:, j]) for j in range(S.shape[1])]
+            casuali = [tuple(float(np.round(rng.uniform(lo, hi), 2)) + 0. for lo, hi in dom) for _ in range(30)]
+            casuali = [p for p in casuali if dentro(p)]
+            semplici = [p for p in (tuple(float(v) for v in S[:, j]) for j in range(S.shape[1])) if dentro(p)]
             for sez, lista_p, quanti in (('esempio', semplici, AUTO_ESEMPI), ('verifica', semplici[AUTO_ESEMPI:], 10),
                                          ('verifica', casuali, 10)):
                 n = 0
@@ -610,27 +644,52 @@ class Sessione:
             if not s.dati['esempio']:
                 out.append(dict(tipo='ok', messaggio='gradino %d (%s): nessun punto calcolabile, ricerca normale'
                                 % (i + 1, ', '.join(nomi))))
-                return out
+                return False
             self.risolvi(s)
             cpu += s.cpu
             e = s.esito
             if e is None or s.formula is None or e['stato'].startswith('respinta'):
                 c.cpu += cpu
-                out.append(dict(tipo='ok', messaggio='gradino %d (%s) non risolto: ricerca normale sul compito intero'
-                                % (i + 1, ', '.join(nomi))))
-                return out
+                out.append(dict(tipo='ok', messaggio='gradino %d (%s) non risolto: %s'
+                                % (i + 1, ', '.join(nomi), 'ricerca normale sul compito intero'
+                                   if minimo >= 1. else 'si passa alle soglie')))
+                return False
             mappa = {'x%d' % k: 'x%d' % j for k, j in enumerate(G.ingressi)}
             formule[id(G)] = sostituisci(s.formula, mappa)
             composte[id(G)] = sostituisci(s.composta or s.formula, mappa)
             scelti += [p for p in s.pezzi_scelti if p not in scelti and p not in c.pezzi]
             out.append(dict(tipo='ok', messaggio='gradino %d (%s): %s' % (i + 1, ', '.join(nomi), e['formula'])))
         c.cpu += cpu
+        if any(n[0] == 'tratti' for n in self._nodi(albero)):
+            valuta = lambda f, env: self._valuta(c, f, env)
+            if not scomposizione.fissa_soglie(albero, formule, valuta, np.random.default_rng(3), c.intervallo):
+                out.append(dict(tipo='ok', messaggio='scomposizione: una soglia non torna con i rami trovati, '
+                                                     'ricerca normale sul compito intero'))
+                return False
+            descr = scomposizione.descrivi(albero, c.nomi)
+            out.append(dict(tipo='ok', messaggio='scomposizione con le soglie: %s' % descr))
         c.formula = semplifica(scomposizione.ricomponi(albero, formule))
         c.pezzi_scelti = scelti
         comp = semplifica(scomposizione.ricomponi(albero, composte))
         c.composta = comp if chiamati(comp) else None
         c.origine = 'scomposizione a gradini: ' + descr
-        return out
+        return True
+
+    @staticmethod
+    def _valuta(c, f, env):
+        """Valore della formula f (variabili del compito c) nel punto {indice: valore}."""
+        X = np.zeros((c.n, 1))
+        for j, v in env.items():
+            X[j, 0] = v
+        return float(valori(f, X, c.n)[0])
+
+    @staticmethod
+    def _nodi(albero):
+        yield albero
+        figli = {'somma': (1, 2), 'misto': (1, 2), 'tratti': (4, 5), 'per': (2,), 'diviso': (2,), 'piu': (2,),
+                 'meno': (2,)}.get(albero[0], ())
+        for k in figli:
+            yield from Sessione._nodi(albero[k])
 
     # ---------------------------------------------------------------- controllo
     def punti_generati(self, c, quanti_semplici, quanti_casuali, seme=0):

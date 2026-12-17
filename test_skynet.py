@@ -144,6 +144,50 @@ class TestDati(Base):
         self.assertTrue(sol and sol[0]['stato'] == 'superata', ev[-1])
         self.assertIn('(gradino(D) + gradino(d) + 0.261799*D*d)', sol[0]['origine'])
 
+    def test_se_nei_controlli(self):
+        # 0.7.5: se(condizione, A, B) nei controlli, con un solo confronto
+        from controllo import Controllo, Proprieta, ErroreControllo
+        P = Proprieta([Controllo('risultato = se(n >= 50, n*t + 30, 1.5*n*t)', ['n', 't'])], ['n', 't'])
+        self.assertEqual(P.soluzione((50, 2))[0], 130.)
+        self.assertEqual(P.soluzione((49, 2))[0], 147.)
+        for cattivo in ('risultato = se(n > 1, 2)', 'risultato = se(1 < n < 2, 1, 2)', 'risultato = se(n == 1, 1, 2)',
+                        'risultato = se(n, 1, 2)'):
+            with self.assertRaises(ErroreControllo):
+                Controllo(cattivo, ['n', 't'])
+
+    def test_trova_soglia_solo_dove_c_e(self):
+        # 0.7.5: nessuna soglia nelle funzioni lisce; soglia (gomito o salto) allo stesso posto per ogni base
+        import scomposizione as sc
+        rng = np.random.default_rng(0)
+        lisce = [lambda e: np.sin(e[0]) * e[1], lambda e: e[0] ** 3 - e[1], lambda e: np.exp(e[0] / 3) + e[1],
+                 lambda e: 1 / e[0] + e[1] * e[0], lambda e: 0.0490874 * (e[0] ** 4 - e[1] ** 4)]
+        for f in lisce:
+            self.assertIsNone(sc.trova_soglia(sc.Funzione([0, 1], f), rng, (1., 10.)))
+        x, a, b = sc.trova_soglia(sc.Funzione([0, 1], lambda e: e[0] * e[1] if e[1] > 6.3 else e[0] + e[1]), rng, (1., 10.))
+        self.assertTrue(x == 1 and a < 6.3 < b, (x, a, b))
+        self.assertIsNone(sc.trova_soglia(sc.Funzione([0, 1], lambda e: 1. if e[0] > e[1] else 0.), rng, (1., 10.)))
+
+    def test_scomposizione_a_tratti(self):
+        # 0.7.5: formula a tratti con la soglia trovata da Skynet; con >= il punto della soglia va a destra
+        ev = self.run_(['compito tl ingressi n t', 'controllo risultato = se(n >= 50, n*t + 30, 1.5*n*t)',
+                        'intervallo 1 100', 'costante 30 1.5', 'domande 0', 'tempo 10', 'cerca'])
+        sol = self.tipo(ev, 'soluzione')
+        self.assertTrue(sol and sol[0]['stato'] == 'superata', ev[-1])
+        self.assertIn('se(n < 50,', sol[0]['origine'])
+        spazio = {}
+        exec(sol[0]['Python'], spazio)
+        for n, t, atteso in ((50, 2, 130), (49.999999, 2, 149.999997), (50.000001, 2, 130.000002), (10, 3, 45)):
+            self.assertAlmostEqual(spazio['tl'](n, t), atteso, places=6)
+
+    def test_tratti_ma_formula_corta_senza_se(self):
+        # 0.7.5: fmax ha la soglia a = b, fra due ingressi: non è una soglia su un ingresso, resta fmax senza se
+        # (fabs(x), con la soglia su x, la copre test_modulo_con_condizione con il tentativo breve senza soglie)
+        ev = self.run_(['compito mx ingressi a b', 'controllo risultato = max(a, b)', 'intervallo -10 10', 'domande 0',
+                        'tempo 10', 'cerca'])
+        sol = self.tipo(ev, 'soluzione')[0]
+        self.assertEqual(sol['stato'], 'superata')
+        self.assertNotIn('?', sol['C'].split('double mx')[1])
+
     def test_motivo_complessivo_parallelo(self):
         # 0.7.4: il motivo dice «completamenti» quando tutte le fasi si sono fermate a quel tetto (prima: «tempo»)
         from parallelo import motivo_complessivo
