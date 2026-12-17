@@ -1,0 +1,5 @@
+# Equazione 2x + a = b: Skynet ricava da solo esempi e verifiche, senza domande.
+compito soluzione_x ingressi a b
+controllo 2*risultato + a = b
+domande 0
+cerca

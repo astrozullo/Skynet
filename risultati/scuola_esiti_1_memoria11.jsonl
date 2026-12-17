@@ -1,0 +1,56 @@
+{"compito": "diagonale3d", "genere": "serve", "condizione": "base", "riuscito": false, "stato": "nessuna soluzione", "cpu": 10.0, "motivo": "coda vuota"}
+{"compito": "diagonale3d", "genere": "serve", "condizione": "spenta", "riuscito": false, "stato": "nessuna soluzione", "cpu": 6.016, "motivo": "coda vuota"}
+{"compito": "diagonale3d", "genere": "serve", "condizione": "scuola", "riuscito": true, "stato": "superata", "formula": "ipotenusa(ipotenusa(a, b), c)", "cpu": 6.016, "origine": "ricerca con pezzi scelti da Skynet: somma3, ipotenusa, media"}
+{"compito": "diagonale3d", "genere": "serve", "condizione": "scuola_spenta", "riuscito": true, "stato": "superata", "formula": "ipotenusa(ipotenusa(a, b), c)", "cpu": 6.0, "origine": "ricerca con pezzi scelti da Skynet: somma3, ipotenusa, media"}
+{"compito": "diagonale3d", "genere": "serve", "condizione": "oracolo", "riuscito": true, "stato": "superata", "formula": "ipotenusa(ipotenusa(a, b), c)", "cpu": 2.031, "origine": "ricerca"}
+{"compito": "cateto", "genere": "serve", "condizione": "base", "riuscito": false, "stato": "nessuna soluzione", "cpu": 10.0, "motivo": "coda vuota"}
+{"compito": "cateto", "genere": "serve", "condizione": "spenta", "riuscito": false, "stato": "nessuna soluzione", "cpu": 5.859, "motivo": "coda vuota"}
+{"compito": "cateto", "genere": "serve", "condizione": "scuola", "riuscito": true, "stato": "superata", "formula": "sqrt(differenza_quadrati(c, a))", "cpu": 6.062, "origine": "ricerca con pezzi scelti da Skynet: differenza_quadrati, scostamento, delta"}
+{"compito": "cateto", "genere": "serve", "condizione": "scuola_spenta", "riuscito": true, "stato": "superata", "formula": "sqrt(differenza_quadrati(c, a))", "cpu": 6.047, "origine": "ricerca con pezzi scelti da Skynet: differenza_quadrati, scostamento, delta"}
+{"compito": "cateto", "genere": "serve", "condizione": "oracolo", "riuscito": true, "stato": "superata", "formula": "sqrt(differenza_quadrati(c, a))", "cpu": 2.062, "origine": "ricerca"}
+{"compito": "ipotenusa_doppia", "genere": "serve", "condizione": "base", "riuscito": false, "stato": "nessuna soluzione", "cpu": 10.0, "motivo": "coda vuota"}
+{"compito": "ipotenusa_doppia", "genere": "serve", "condizione": "spenta", "riuscito": false, "stato": "nessuna soluzione", "cpu": 5.938, "motivo": "coda vuota"}
+{"compito": "ipotenusa_doppia", "genere": "serve", "condizione": "scuola", "riuscito": true, "stato": "superata", "formula": "ipotenusa((p + p), q)", "cpu": 6.141, "origine": "ricerca con pezzi scelti da Skynet: radice_delta, delta, ipotenusa"}
+{"compito": "ipotenusa_doppia", "genere": "serve", "condizione": "scuola_spenta", "riuscito": true, "stato": "superata", "formula": "ipotenusa((p + p), q)", "cpu": 6.047, "origine": "ricerca con pezzi scelti da Skynet: radice_delta, delta, ipotenusa"}
+{"compito": "ipotenusa_doppia", "genere": "serve", "condizione": "oracolo", "riuscito": true, "stato": "superata", "formula": "sqrt(somma_quadrati((p + p), q))", "cpu": 2.812, "origine": "ricerca"}
+{"compito": "mezza_ipotenusa", "genere": "serve", "condizione": "base", "riuscito": false, "stato": "nessuna soluzione", "cpu": 10.0, "motivo": "coda vuota"}
+{"compito": "mezza_ipotenusa", "genere": "serve", "condizione": "spenta", "riuscito": false, "stato": "nessuna soluzione", "cpu": 5.344, "motivo": "coda vuota"}
+{"compito": "mezza_ipotenusa", "genere": "serve", "condizione": "scuola", "riuscito": true, "stato": "superata", "formula": "(ipotenusa(a, b) * 0.5)", "cpu": 6.016, "origine": "ricerca con pezzi scelti da Skynet: ipotenusa, somma_quadrati, somma3"}
+{"compito": "mezza_ipotenusa", "genere": "serve", "condizione": "scuola_spenta", "riuscito": true, "stato": "superata", "formula": "(ipotenusa(a, b) * 0.5)", "cpu": 6.016, "origine": "ricerca con pezzi scelti da Skynet: ipotenusa, somma_quadrati, somma3"}
+{"compito": "mezza_ipotenusa", "genere": "serve", "condizione": "oracolo", "riuscito": true, "stato": "superata", "formula": "(ipotenusa(a, b) * 0.5)", "cpu": 2.031, "origine": "ricerca"}
+{"compito": "ipotenusa_piu_c", "genere": "serve", "condizione": "base", "riuscito": false, "stato": "nessuna soluzione", "cpu": 10.0, "motivo": "coda vuota"}
+{"compito": "ipotenusa_piu_c", "genere": "serve", "condizione": "spenta", "riuscito": false, "stato": "nessuna soluzione", "cpu": 5.797, "motivo": "coda vuota"}
+{"compito": "ipotenusa_piu_c", "genere": "serve", "condizione": "scuola", "riuscito": true, "stato": "superata", "formula": "(ipotenusa(a, b) + c)", "cpu": 6.016, "origine": "ricerca con pezzi scelti da Skynet: somma3, media, ipotenusa"}
+{"compito": "ipotenusa_piu_c", "genere": "serve", "condizione": "scuola_spenta", "riuscito": true, "stato": "superata", "formula": "(ipotenusa(a, b) + c)", "cpu": 6.0, "origine": "ricerca con pezzi scelti da Skynet: somma3, media, ipotenusa"}
+{"compito": "ipotenusa_piu_c", "genere": "serve", "condizione": "oracolo", "riuscito": true, "stato": "superata", "formula": "(ipotenusa(a, b) + c)", "cpu": 2.016, "origine": "ricerca"}
+{"compito": "delta_monico", "genere": "serve", "condizione": "base", "riuscito": true, "stato": "superata", "formula": "((b * b) - (c * 4.0))", "cpu": 2.406, "origine": "ricerca"}
+{"compito": "delta_monico", "genere": "serve", "condizione": "spenta", "riuscito": true, "stato": "superata", "formula": "((b * b) - (c * 4.0))", "cpu": 1.844, "origine": "ricerca"}
+{"compito": "delta_monico", "genere": "serve", "condizione": "scuola", "riuscito": true, "stato": "superata", "formula": "((b * b) - (c * 4.0))", "cpu": 2.359, "origine": "ricerca"}
+{"compito": "delta_monico", "genere": "serve", "condizione": "scuola_spenta", "riuscito": true, "stato": "superata", "formula": "((b * b) - (c * 4.0))", "cpu": 1.797, "origine": "ricerca"}
+{"compito": "delta_monico", "genere": "serve", "condizione": "oracolo", "riuscito": true, "stato": "superata", "formula": "delta(c, b, 1.0)", "cpu": 2.0, "origine": "ricerca"}
+{"compito": "radice_monica", "genere": "serve", "condizione": "base", "riuscito": false, "stato": "nessuna soluzione", "cpu": 10.0, "motivo": "coda vuota"}
+{"compito": "radice_monica", "genere": "serve", "condizione": "spenta", "riuscito": false, "stato": "nessuna soluzione", "cpu": 4.938, "motivo": "coda vuota"}
+{"compito": "radice_monica", "genere": "serve", "condizione": "scuola", "riuscito": true, "stato": "superata", "formula": "mezzo_numeratore(c, b, 1.0)", "cpu": 8.078, "origine": "ricerca con pezzi scelti da Skynet: mezzo_numeratore, numeratore, somma3"}
+{"compito": "radice_monica", "genere": "serve", "condizione": "scuola_spenta", "riuscito": true, "stato": "superata", "formula": "mezzo_numeratore(c, b, 1.0)", "cpu": 6.0, "origine": "ricerca con pezzi scelti da Skynet: mezzo_numeratore, numeratore, somma3"}
+{"compito": "radice_monica", "genere": "serve", "condizione": "oracolo", "riuscito": true, "stato": "superata", "formula": "mezzo_numeratore(c, b, 1.0)", "cpu": 3.938, "origine": "ricerca"}
+{"compito": "altra_radice", "genere": "serve", "condizione": "base", "riuscito": false, "stato": "nessuna soluzione", "cpu": 10.0, "motivo": "coda vuota"}
+{"compito": "altra_radice", "genere": "serve", "condizione": "spenta", "riuscito": false, "stato": "nessuna soluzione", "cpu": 5.656, "motivo": "coda vuota"}
+{"compito": "altra_radice", "genere": "serve", "condizione": "scuola", "riuscito": true, "stato": "superata", "formula": "(c / mezzo_numeratore(a, b, c))", "cpu": 7.422, "origine": "ricerca con pezzi scelti da Skynet: mezzo_numeratore, numeratore, delta"}
+{"compito": "altra_radice", "genere": "serve", "condizione": "scuola_spenta", "riuscito": true, "stato": "superata", "formula": "(c / mezzo_numeratore(a, b, c))", "cpu": 6.094, "origine": "ricerca con pezzi scelti da Skynet: mezzo_numeratore, numeratore, delta"}
+{"compito": "altra_radice", "genere": "serve", "condizione": "oracolo", "riuscito": true, "stato": "superata", "formula": "(c / mezzo_numeratore(a, b, c))", "cpu": 3.344, "origine": "ricerca"}
+{"compito": "prodotto3", "genere": "controllo", "condizione": "base", "riuscito": true, "stato": "superata", "formula": "((a * b) * c)", "cpu": 3.062, "origine": "ricerca"}
+{"compito": "prodotto3", "genere": "controllo", "condizione": "spenta", "riuscito": true, "stato": "superata", "formula": "((a * b) * c)", "cpu": 1.719, "origine": "ricerca"}
+{"compito": "prodotto3", "genere": "controllo", "condizione": "scuola", "riuscito": true, "stato": "superata", "formula": "((a * b) * c)", "cpu": 3.094, "origine": "ricerca"}
+{"compito": "prodotto3", "genere": "controllo", "condizione": "scuola_spenta", "riuscito": true, "stato": "superata", "formula": "((a * b) * c)", "cpu": 1.734, "origine": "ricerca"}
+{"compito": "max_meno_c", "genere": "controllo", "condizione": "base", "riuscito": true, "stato": "superata", "formula": "(fmax(a,b) - c)", "cpu": 2.172, "origine": "ricerca"}
+{"compito": "max_meno_c", "genere": "controllo", "condizione": "spenta", "riuscito": true, "stato": "superata", "formula": "(fmax(a,b) - c)", "cpu": 1.859, "origine": "ricerca"}
+{"compito": "max_meno_c", "genere": "controllo", "condizione": "scuola", "riuscito": true, "stato": "superata", "formula": "(fmax(a,b) - c)", "cpu": 2.203, "origine": "ricerca"}
+{"compito": "max_meno_c", "genere": "controllo", "condizione": "scuola_spenta", "riuscito": true, "stato": "superata", "formula": "(fmax(a,b) - c)", "cpu": 1.844, "origine": "ricerca"}
+{"compito": "quadrato_somma", "genere": "controllo", "condizione": "base", "riuscito": true, "stato": "superata", "formula": "((a + b) * (a + b))", "cpu": 2.359, "origine": "ricerca"}
+{"compito": "quadrato_somma", "genere": "controllo", "condizione": "spenta", "riuscito": true, "stato": "superata", "formula": "((a + b) * (a + b))", "cpu": 2.312, "origine": "ricerca"}
+{"compito": "quadrato_somma", "genere": "controllo", "condizione": "scuola", "riuscito": true, "stato": "superata", "formula": "((a + b) * (a + b))", "cpu": 2.422, "origine": "ricerca"}
+{"compito": "quadrato_somma", "genere": "controllo", "condizione": "scuola_spenta", "riuscito": true, "stato": "superata", "formula": "((a + b) * (a + b))", "cpu": 2.406, "origine": "ricerca"}
+{"compito": "distanza_da_dieci", "genere": "controllo", "condizione": "base", "riuscito": true, "stato": "superata", "formula": "fabs((a - b))", "cpu": 9.469, "origine": "memoria: scostamento"}
+{"compito": "distanza_da_dieci", "genere": "controllo", "condizione": "spenta", "riuscito": true, "stato": "superata", "formula": "fabs((a - b))", "cpu": 1.547, "origine": "ricerca"}
+{"compito": "distanza_da_dieci", "genere": "controllo", "condizione": "scuola", "riuscito": true, "stato": "superata", "formula": "fabs((a - b))", "cpu": 9.453, "origine": "memoria: scostamento"}
+{"compito": "distanza_da_dieci", "genere": "controllo", "condizione": "scuola_spenta", "riuscito": true, "stato": "superata", "formula": "fabs((a - b))", "cpu": 1.562, "origine": "ricerca"}

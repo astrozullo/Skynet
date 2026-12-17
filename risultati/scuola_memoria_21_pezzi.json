@@ -1,0 +1,536 @@
+{
+ "versione": 1,
+ "soluzioni": [
+  {
+   "nome": "prodotto2",
+   "arita": 2,
+   "albero": [
+    "*",
+    "x0",
+    "x1"
+   ],
+   "formula": "(x0 * x1)",
+   "ingressi": [
+    "a",
+    "b"
+   ],
+   "esempi": 14,
+   "data": "2026-12-16T09:56:51"
+  },
+  {
+   "nome": "quadrato",
+   "arita": 1,
+   "albero": [
+    "*",
+    "x0",
+    "x0"
+   ],
+   "formula": "(x0 * x0)",
+   "ingressi": [
+    "a"
+   ],
+   "esempi": 8,
+   "data": "2026-12-16T09:56:53"
+  },
+  {
+   "nome": "cubo",
+   "arita": 1,
+   "albero": [
+    "*",
+    [
+     "*",
+     "x0",
+     "x0"
+    ],
+    "x0"
+   ],
+   "formula": "((x0 * x0) * x0)",
+   "ingressi": [
+    "a"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T09:56:56"
+  },
+  {
+   "nome": "triplo",
+   "arita": 1,
+   "albero": [
+    "*",
+    "x0",
+    "3.0"
+   ],
+   "formula": "(x0 * 3.0)",
+   "ingressi": [
+    "a"
+   ],
+   "esempi": 9,
+   "data": "2026-12-16T09:56:58"
+  },
+  {
+   "nome": "somma_prodotto",
+   "arita": 3,
+   "albero": [
+    "+",
+    [
+     "*",
+     "x0",
+     "x1"
+    ],
+    "x2"
+   ],
+   "formula": "((x0 * x1) + x2)",
+   "ingressi": [
+    "a",
+    "b",
+    "c"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T09:57:00"
+  },
+  {
+   "nome": "somma_quadrati",
+   "arita": 2,
+   "albero": [
+    "+",
+    [
+     "*",
+     "x0",
+     "x0"
+    ],
+    [
+     "*",
+     "x1",
+     "x1"
+    ]
+   ],
+   "formula": "((x0 * x0) + (x1 * x1))",
+   "ingressi": [
+    "a",
+    "b"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T09:57:02"
+  },
+  {
+   "nome": "scostamento",
+   "arita": 2,
+   "albero": [
+    "abs",
+    [
+     "-",
+     "x0",
+     "x1"
+    ]
+   ],
+   "formula": "fabs((x0 - x1))",
+   "ingressi": [
+    "misura",
+    "nominale"
+   ],
+   "esempi": 11,
+   "data": "2026-12-16T09:57:12"
+  },
+  {
+   "nome": "quattro_ac",
+   "arita": 2,
+   "albero": [
+    "*",
+    [
+     "*",
+     "x0",
+     "x1"
+    ],
+    "4.0"
+   ],
+   "formula": "((x0 * x1) * 4.0)",
+   "ingressi": [
+    "a",
+    "c"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T09:57:14"
+  },
+  {
+   "nome": "media",
+   "arita": 2,
+   "albero": [
+    "*",
+    [
+     "+",
+     "x0",
+     "x1"
+    ],
+    "0.5"
+   ],
+   "formula": "((x0 + x1) * 0.5)",
+   "ingressi": [
+    "a",
+    "b"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T09:57:16"
+  },
+  {
+   "nome": "differenza_quadrati",
+   "arita": 2,
+   "albero": [
+    "-",
+    [
+     "*",
+     "x0",
+     "x0"
+    ],
+    [
+     "*",
+     "x1",
+     "x1"
+    ]
+   ],
+   "formula": "((x0 * x0) - (x1 * x1))",
+   "ingressi": [
+    "a",
+    "b"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T09:57:18"
+  },
+  {
+   "nome": "somma3",
+   "arita": 3,
+   "albero": [
+    "+",
+    [
+     "+",
+     "x0",
+     "x1"
+    ],
+    "x2"
+   ],
+   "formula": "((x0 + x1) + x2)",
+   "ingressi": [
+    "a",
+    "b",
+    "c"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T09:57:20"
+  },
+  {
+   "nome": "ipotenusa",
+   "arita": 2,
+   "albero": [
+    "sqrt",
+    [
+     "+",
+     [
+      "*",
+      "x0",
+      "x0"
+     ],
+     [
+      "*",
+      "x1",
+      "x1"
+     ]
+    ]
+   ],
+   "formula": "sqrt(((x0 * x0) + (x1 * x1)))",
+   "ingressi": [
+    "cateto1",
+    "cateto2"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T09:57:22",
+   "composta": [
+    "sqrt",
+    [
+     "#somma_quadrati",
+     "x0",
+     "x1"
+    ]
+   ]
+  },
+  {
+   "nome": "delta",
+   "arita": 3,
+   "albero": [
+    "-",
+    [
+     "*",
+     "x1",
+     "x1"
+    ],
+    [
+     "*",
+     [
+      "*",
+      "x0",
+      "x2"
+     ],
+     "4.0"
+    ]
+   ],
+   "formula": "((x1 * x1) - ((x0 * x2) * 4.0))",
+   "ingressi": [
+    "a",
+    "b",
+    "c"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T09:57:25",
+   "composta": [
+    "-",
+    [
+     "*",
+     "x1",
+     "x1"
+    ],
+    [
+     "#quattro_ac",
+     "x0",
+     "x2"
+    ]
+   ]
+  },
+  {
+   "nome": "radice_delta",
+   "arita": 3,
+   "albero": [
+    "sqrt",
+    [
+     "-",
+     [
+      "*",
+      "x1",
+      "x1"
+     ],
+     [
+      "*",
+      [
+       "*",
+       "x0",
+       "x2"
+      ],
+      "4.0"
+     ]
+    ]
+   ],
+   "formula": "sqrt(((x1 * x1) - ((x0 * x2) * 4.0)))",
+   "ingressi": [
+    "a",
+    "b",
+    "c"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T09:57:28",
+   "composta": [
+    "sqrt",
+    [
+     "#delta",
+     "x0",
+     "x1",
+     "x2"
+    ]
+   ]
+  },
+  {
+   "nome": "numeratore",
+   "arita": 3,
+   "albero": [
+    "-",
+    [
+     "sqrt",
+     [
+      "-",
+      [
+       "*",
+       "x1",
+       "x1"
+      ],
+      [
+       "*",
+       [
+        "*",
+        "x0",
+        "x2"
+       ],
+       "4.0"
+      ]
+     ]
+    ],
+    "x1"
+   ],
+   "formula": "(sqrt(((x1 * x1) - ((x0 * x2) * 4.0))) - x1)",
+   "ingressi": [
+    "a",
+    "b",
+    "c"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T09:57:30",
+   "composta": [
+    "-",
+    [
+     "#radice_delta",
+     "x0",
+     "x1",
+     "x2"
+    ],
+    "x1"
+   ]
+  },
+  {
+   "nome": "mezzo_numeratore",
+   "arita": 3,
+   "albero": [
+    "*",
+    [
+     "-",
+     [
+      "sqrt",
+      [
+       "-",
+       [
+        "*",
+        "x1",
+        "x1"
+       ],
+       [
+        "*",
+        [
+         "*",
+         "x0",
+         "x2"
+        ],
+        "4.0"
+       ]
+      ]
+     ],
+     "x1"
+    ],
+    "0.5"
+   ],
+   "formula": "((sqrt(((x1 * x1) - ((x0 * x2) * 4.0))) - x1) * 0.5)",
+   "ingressi": [
+    "a",
+    "b",
+    "c"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T09:57:33",
+   "composta": [
+    "*",
+    [
+     "#numeratore",
+     "x0",
+     "x1",
+     "x2"
+    ],
+    "0.5"
+   ]
+  },
+  {
+   "nome": "differenza3",
+   "arita": 3,
+   "albero": [
+    "-",
+    [
+     "-",
+     "x0",
+     "x1"
+    ],
+    "x2"
+   ],
+   "formula": "((x0 - x1) - x2)",
+   "ingressi": [
+    "a",
+    "b",
+    "c"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T09:57:35"
+  },
+  {
+   "nome": "max3",
+   "arita": 3,
+   "albero": [
+    "max",
+    [
+     "max",
+     "x0",
+     "x1"
+    ],
+    "x2"
+   ],
+   "formula": "fmax(fmax(x0,x1),x2)",
+   "ingressi": [
+    "a",
+    "b",
+    "c"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T09:57:37"
+  },
+  {
+   "nome": "min3",
+   "arita": 3,
+   "albero": [
+    "min",
+    [
+     "min",
+     "x0",
+     "x1"
+    ],
+    "x2"
+   ],
+   "formula": "fmin(fmin(x0,x1),x2)",
+   "ingressi": [
+    "a",
+    "b",
+    "c"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T09:57:39"
+  },
+  {
+   "nome": "opposto_somma",
+   "arita": 2,
+   "albero": [
+    "-",
+    [
+     "-",
+     "0.0",
+     "x0"
+    ],
+    "x1"
+   ],
+   "formula": "((0.0 - x0) - x1)",
+   "ingressi": [
+    "a",
+    "b"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T09:57:41"
+  },
+  {
+   "nome": "doppio_prodotto",
+   "arita": 2,
+   "albero": [
+    "*",
+    [
+     "+",
+     "x0",
+     "x0"
+    ],
+    "x1"
+   ],
+   "formula": "((x0 + x0) * x1)",
+   "ingressi": [
+    "a",
+    "b"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T09:57:43"
+  }
+ ]
+}

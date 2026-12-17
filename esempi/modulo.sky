@@ -1,0 +1,14 @@
+# Demo di GENESI 1.9 in linguaggio Skynet: correzione con controesempi, senza domande.
+compito modulo ingressi x
+esempio 0 -> 0
+esempio 1 -> 1
+esempio 2 -> 2
+esempio 3 -> 3
+verifica -2 -> 2
+verifica -1 -> 1
+verifica -0.5 -> 0.5
+prova -7 -> 7
+prova 0.25 -> 0.25
+prova -4.5 -> 4.5
+domande 0
+cerca

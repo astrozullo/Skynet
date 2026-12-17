@@ -1,0 +1,46 @@
+# a x^2 + b x + c = 0, radice x = (-b + sqrt(b^2 - 4ac)) / (2a), in sei pezzi
+compito quattro_ac ingressi a c
+controllo risultato = 4*a*c
+costante 4
+domande 0
+tempo domanda 2
+cerca
+conferma
+compito delta ingressi a b c
+controllo risultato = b*b - 4*a*c
+usa quattro_ac
+domande 0
+tempo domanda 2
+cerca
+conferma
+compito radice_delta ingressi a b c
+controllo risultato = sqrt(b*b - 4*a*c)
+operazioni estese
+usa delta
+domande 0
+tempo domanda 2
+cerca
+conferma
+compito numeratore ingressi a b c
+controllo risultato = sqrt(b*b - 4*a*c) - b
+usa radice_delta
+domande 0
+tempo domanda 2
+cerca
+conferma
+compito mezzo_numeratore ingressi a b c
+controllo risultato = (sqrt(b*b - 4*a*c) - b) / 2
+usa numeratore
+domande 0
+tempo domanda 2
+cerca
+conferma
+compito radice ingressi a b c
+controllo a*risultato^2 + b*risultato + c = 0
+controllo 2*a*risultato + b >= 0
+intervallo 0.5 10
+operazioni estese
+usa mezzo_numeratore
+domande 0
+tempo domanda 2
+cerca

@@ -1,0 +1,14 @@
+# Ipotenusa in due passi: prima il pezzo somma_quadrati, poi la radice.
+compito somma_quadrati ingressi a b
+controllo risultato = a*a + b*b
+domande 0
+cerca
+conferma
+compito ipotenusa ingressi cateto1 cateto2
+controllo risultato^2 = cateto1^2 + cateto2^2
+controllo risultato >= 0
+intervallo 0 10
+operazioni estese
+usa somma_quadrati
+domande 0
+cerca

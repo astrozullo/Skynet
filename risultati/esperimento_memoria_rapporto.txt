@@ -1,0 +1,11 @@
+ESPERIMENTO MEMORIA | 100 compiti di prova x 3 ripetizioni x 4 condizioni | budget 10 s CPU
+Moduli appresi in addestramento (6): (fabs(floor(@)) * @); (fabs(floor(x0)) * x1); floor((x0 + x1)); ((x0 - x1) * x2); (fmin(x0,x1) - x2); fmax((x0 + x1),x2)
+
+spenta        risolti 282/300 (94.0%) | formule provate, mediana     11906 | CPU totale    13.6 s | per 2 ingressi 147/150, per 3 ingressi 135/150
+base          risolti 278/300 (92.7%) | formule provate, mediana     28677 | CPU totale    71.3 s | per 2 ingressi 144/150, per 3 ingressi 134/150
+solo appresi  risolti 282/300 (94.0%) | formule provate, mediana     21854 | CPU totale    32.0 s | per 2 ingressi 147/150, per 3 ingressi 135/150
+mista         risolti 275/300 (91.7%) | formule provate, mediana     35263 | CPU totale   105.1 s | per 2 ingressi 144/150, per 3 ingressi 131/150
+
+memoria di base (base contro spenta): differenza di successi -1.3 punti percentuali [IC95 -3.7, +0.0]; compiti migliorati 0, peggiorati 2; formule provate base/spenta = 2.72 [IC95 2.33, 3.17] su 93 compiti risolti in entrambe -> RALLENTA (stessi successi, più formule provate)
+memoria appresa aggiunta alla base (mista contro base): differenza di successi -1.0 punti percentuali [IC95 -2.7, +0.0]; compiti migliorati 0, peggiorati 2; formule provate mista/base = 1.11 [IC95 0.92, 1.31] su 92 compiti risolti in entrambe -> NESSUN EFFETTO DIMOSTRATO
+memoria appresa da sola (solo appresi contro spenta): differenza di successi +0.0 punti percentuali [IC95 +0.0, +0.0]; compiti migliorati 0, peggiorati 0; formule provate solo appresi/spenta = 1.74 [IC95 1.45, 2.06] su 94 compiti risolti in entrambe -> RALLENTA (stessi successi, più formule provate)

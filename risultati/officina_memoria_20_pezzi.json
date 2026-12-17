@@ -1,0 +1,414 @@
+{
+ "versione": 1,
+ "soluzioni": [
+  {
+   "nome": "prodotto2",
+   "arita": 2,
+   "albero": [
+    "*",
+    "x0",
+    "x1"
+   ],
+   "formula": "(x0 * x1)",
+   "ingressi": [
+    "a",
+    "b"
+   ],
+   "esempi": 14,
+   "data": "2026-12-16T11:45:16"
+  },
+  {
+   "nome": "quadrato",
+   "arita": 1,
+   "albero": [
+    "*",
+    "x0",
+    "x0"
+   ],
+   "formula": "(x0 * x0)",
+   "ingressi": [
+    "a"
+   ],
+   "esempi": 8,
+   "data": "2026-12-16T11:45:18"
+  },
+  {
+   "nome": "cubo",
+   "arita": 1,
+   "albero": [
+    "*",
+    [
+     "*",
+     "x0",
+     "x0"
+    ],
+    "x0"
+   ],
+   "formula": "((x0 * x0) * x0)",
+   "ingressi": [
+    "a"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T11:45:21"
+  },
+  {
+   "nome": "triplo",
+   "arita": 1,
+   "albero": [
+    "*",
+    "x0",
+    "3.0"
+   ],
+   "formula": "(x0 * 3.0)",
+   "ingressi": [
+    "a"
+   ],
+   "esempi": 9,
+   "data": "2026-12-16T11:45:23"
+  },
+  {
+   "nome": "somma_prodotto",
+   "arita": 3,
+   "albero": [
+    "+",
+    [
+     "*",
+     "x0",
+     "x1"
+    ],
+    "x2"
+   ],
+   "formula": "((x0 * x1) + x2)",
+   "ingressi": [
+    "a",
+    "b",
+    "c"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T11:45:25"
+  },
+  {
+   "nome": "area_cerchio",
+   "arita": 1,
+   "albero": [
+    "*",
+    [
+     "*",
+     "x0",
+     "x0"
+    ],
+    "0.785398"
+   ],
+   "formula": "((x0 * x0) * 0.785398)",
+   "ingressi": [
+    "d"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T11:45:27"
+  },
+  {
+   "nome": "velocita_taglio",
+   "arita": 2,
+   "albero": [
+    "*",
+    [
+     "*",
+     "x0",
+     "x1"
+    ],
+    "0.00314159"
+   ],
+   "formula": "((x0 * x1) * 0.00314159)",
+   "ingressi": [
+    "d",
+    "n"
+   ],
+   "esempi": 7,
+   "data": "2026-12-16T11:45:30"
+  },
+  {
+   "nome": "avanzamento",
+   "arita": 3,
+   "albero": [
+    "*",
+    [
+     "*",
+     "x0",
+     "x1"
+    ],
+    "x2"
+   ],
+   "formula": "((x0 * x1) * x2)",
+   "ingressi": [
+    "n",
+    "fz",
+    "z"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T11:45:32"
+  },
+  {
+   "nome": "energia_cinetica",
+   "arita": 2,
+   "albero": [
+    "*",
+    [
+     "*",
+     [
+      "*",
+      "x0",
+      "x1"
+     ],
+     "x1"
+    ],
+    "0.5"
+   ],
+   "formula": "(((x0 * x1) * x1) * 0.5)",
+   "ingressi": [
+    "m",
+    "v"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T11:45:34"
+  },
+  {
+   "nome": "area_trapezio",
+   "arita": 3,
+   "albero": [
+    "*",
+    [
+     "*",
+     [
+      "+",
+      "x0",
+      "x1"
+     ],
+     "x2"
+    ],
+    "0.5"
+   ],
+   "formula": "(((x0 + x1) * x2) * 0.5)",
+   "ingressi": [
+    "a",
+    "b",
+    "h"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T11:45:36"
+  },
+  {
+   "nome": "parallelo",
+   "arita": 2,
+   "albero": [
+    "/",
+    "x0",
+    [
+     "+",
+     [
+      "/",
+      "x0",
+      "x1"
+     ],
+     "1.0"
+    ]
+   ],
+   "formula": "(x0 / ((x0 / x1) + 1.0))",
+   "ingressi": [
+    "r1",
+    "r2"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T11:45:38"
+  },
+  {
+   "nome": "distanza",
+   "arita": 2,
+   "albero": [
+    "sqrt",
+    [
+     "+",
+     [
+      "*",
+      "x0",
+      "x0"
+     ],
+     [
+      "*",
+      "x1",
+      "x1"
+     ]
+    ]
+   ],
+   "formula": "sqrt(((x0 * x0) + (x1 * x1)))",
+   "ingressi": [
+    "dx",
+    "dy"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T11:45:40"
+  },
+  {
+   "nome": "volume_cilindro",
+   "arita": 2,
+   "albero": [
+    "*",
+    [
+     "*",
+     [
+      "*",
+      "x0",
+      "x0"
+     ],
+     "x1"
+    ],
+    "0.785398"
+   ],
+   "formula": "(((x0 * x0) * x1) * 0.785398)",
+   "ingressi": [
+    "d",
+    "h"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T11:45:43"
+  },
+  {
+   "nome": "giri_mandrino",
+   "arita": 2,
+   "albero": [
+    "*",
+    [
+     "/",
+     "x0",
+     "x1"
+    ],
+    "318.31"
+   ],
+   "formula": "((x0 / x1) * 318.31)",
+   "ingressi": [
+    "vc",
+    "d"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T11:45:45"
+  },
+  {
+   "nome": "tempo_taglio",
+   "arita": 2,
+   "albero": [
+    "/",
+    "x0",
+    "x1"
+   ],
+   "formula": "(x0 / x1)",
+   "ingressi": [
+    "L",
+    "vf"
+   ],
+   "esempi": 9,
+   "data": "2026-12-16T11:45:48"
+  },
+  {
+   "nome": "differenza3",
+   "arita": 3,
+   "albero": [
+    "-",
+    [
+     "-",
+     "x0",
+     "x1"
+    ],
+    "x2"
+   ],
+   "formula": "((x0 - x1) - x2)",
+   "ingressi": [
+    "a",
+    "b",
+    "c"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T11:45:50"
+  },
+  {
+   "nome": "max3",
+   "arita": 3,
+   "albero": [
+    "max",
+    [
+     "max",
+     "x0",
+     "x1"
+    ],
+    "x2"
+   ],
+   "formula": "fmax(fmax(x0,x1),x2)",
+   "ingressi": [
+    "a",
+    "b",
+    "c"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T11:45:52"
+  },
+  {
+   "nome": "min3",
+   "arita": 3,
+   "albero": [
+    "min",
+    [
+     "min",
+     "x0",
+     "x1"
+    ],
+    "x2"
+   ],
+   "formula": "fmin(fmin(x0,x1),x2)",
+   "ingressi": [
+    "a",
+    "b",
+    "c"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T11:45:54"
+  },
+  {
+   "nome": "opposto_somma",
+   "arita": 2,
+   "albero": [
+    "-",
+    [
+     "-",
+     "0.0",
+     "x0"
+    ],
+    "x1"
+   ],
+   "formula": "((0.0 - x0) - x1)",
+   "ingressi": [
+    "a",
+    "b"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T11:45:57"
+  },
+  {
+   "nome": "doppio_prodotto",
+   "arita": 2,
+   "albero": [
+    "*",
+    [
+     "+",
+     "x0",
+     "x0"
+    ],
+    "x1"
+   ],
+   "formula": "((x0 + x0) * x1)",
+   "ingressi": [
+    "a",
+    "b"
+   ],
+   "esempi": 6,
+   "data": "2026-12-16T11:45:59"
+  }
+ ]
+}

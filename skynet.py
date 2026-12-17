@@ -1,0 +1,924 @@
+"""Skynet 0.6.4: interprete del linguaggio Skynet (vedi LINGUAGGIO.md).
+
+Uso:
+  python skynet.py                 dialogo interattivo (una riga per comando)
+  python skynet.py comandi.sky     esegue un file di comandi
+Opzioni: --json (una risposta JSON per riga), --memoria FILE (default memoria_skynet.json qui accanto).
+"""
+import os
+os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
+import argparse, json, math, sys
+from pathlib import Path
+from time import process_time
+import numpy as np
+from motore import (correggi, cerca_diversa, sonde, valori, uguali, semplifica, scrivi,
+                    grammatica, RIPARTENZE, MAX_PEZZI)
+from memoria import Memoria, lista
+from parallelo import correggi_scuola_parallelo, processi_predefiniti, chiudi as chiudi_processi, PROCESSI_MASSIMI
+from verifica import nome_valido, rinomina, sorgenti, controlla, gcc, chiamati
+from controllo import Controllo, Proprieta, ErroreControllo, RISULTATO
+import scomposizione
+from motore import sostituisci
+from time import perf_counter
+
+VERSIONE = '0.7.3'
+MAX_INGRESSI = 4      # dalla 0.7.1 (prima 3); il motore non ha un limite proprio, il tetto vero sono le 7 mosse
+QUI = Path(__file__).resolve().parent
+SEZIONI = ('esempio', 'verifica', 'prova')
+MODI = ('mista', 'base', 'spenta')
+AUTO_ESEMPI = 6        # esempi generati dal controllo
+AUTO_VERIFICA = 20     # punti di verifica generati dal controllo (metà semplici, metà casuali)
+MAX_AUTO = 10          # alternative decise dal controllo per ogni cerca
+MAX_GIRI = 3           # ripartenze dopo una controprova fallita
+CONTROPROVA = 2000     # punti casuali della controprova
+MIN_GENERATI = 6       # sotto questa soglia il controllo non basta a generare esempi
+MAX_NONFINITI = CONTROPROVA  # punti con risultato non numerico: si controllano tutti, uno per uno
+
+
+class Errore(Exception):
+    pass
+
+
+def numero(s):
+    if ',' in s:
+        raise Errore('numero non valido: %s (usa il punto per i decimali e lo spazio fra i valori)' % s)
+    try:
+        v = float(s)
+    except ValueError:
+        raise Errore('numero non valido: %s' % s)
+    if not math.isfinite(v):
+        raise Errore('numero non finito: %s' % s)
+    return v + 0.
+
+
+def fmt(v):
+    v = float(v)
+    return str(int(v)) if v.is_integer() and abs(v) < 1e15 else repr(v)
+
+
+def intero(s, minimo, massimo, cosa):
+    try:
+        v = int(s)
+    except ValueError:
+        raise Errore('%s: serve un intero, trovato %s' % (cosa, s))
+    if not minimo <= v <= massimo:
+        raise Errore('%s: serve un valore fra %d e %d' % (cosa, minimo, massimo))
+    return v
+
+
+class Compito:
+    def __init__(self, nome, nomi=None):
+        self.nome = nome
+        self.nomi = nomi
+        self.dati = {s: {} for s in SEZIONI}
+        self.costanti = []
+        self.tempo = 10.
+        self.tempo_domanda = 5.
+        self.domande = 3
+        self.modo = 'mista'
+        self.controlli = []
+        self.intervallo = (-10., 10.)
+        self.esteso = False      # operazioni estese: divisione e radice
+        self.pezzi = []          # nomi delle formule in memoria usate come mosse (scelte dall'utente)
+        self.scuola = False      # usa automatico: se la ricerca semplice non basta, Skynet sceglie pezzi dalla memoria
+        self.scuola_diretta = False   # usa automatico diretto: niente ipotesi «pezzo ⊕ ingresso» nella classifica (ordine della 0.6.1)
+        self.pezzi_scelti = []   # pezzi scelti da Skynet nell'ultima ricerca (solo con scuola)
+        self.processi_usati = 1  # processi usati dall'ultima ricerca (1 = in sequenza; con più processi cpu è tempo reale)
+        self.scomponi = True     # dalla 0.7.3: con un controllo, prima prova a spezzare il compito in gradini (scomponi no per toglierla)
+        self.azzera()
+
+    def azzera(self):
+        """Annulla esito, domande e dati generati: serve un nuovo cerca."""
+        self.auto = {'esempio': {}, 'verifica': {}}
+        self.fatte = 0            # domande poste all'utente
+        self.auto_fatte = 0       # alternative decise dal controllo
+        self.giri = 0             # ripartenze dopo controprova fallita
+        self.scelti_prima = []    # pezzi scelti da Skynet che avevano funzionato (da riprovare per primi)
+        self.diario = None        # ultima ricerca con pezzi automatici: fasi tentate e classifica dei pezzi
+        self.scomposto = False    # scomposizione già tentata in questo cerca (si tenta una volta sola)
+        self.cpu = 0.
+        self.ricomincia()
+
+    def ricomincia(self):
+        """Nuova ricerca sugli stessi dati, conservando contatori e dati aggiunti."""
+        self.formula = None       # albero interno (variabili x0..), con i pezzi espansi
+        self.pezzi_scelti = []
+        self.composta = None      # stessa formula con i pezzi come chiamate per nome, se ne usa
+        self.origine = None
+        self.attesa = None        # domanda in sospeso
+        self.esito = None
+
+    @property
+    def n(self):
+        return len(self.nomi) if self.nomi else None
+
+    @property
+    def usati(self):
+        """Pezzi della ricerca corrente: quelli dell'utente, poi quelli scelti da Skynet."""
+        return self.pezzi + self.pezzi_scelti
+
+    @property
+    def proprieta(self):
+        return Proprieta(self.controlli, self.nomi or [])
+
+    def aggiungi(self, sezione, x, y):
+        if self.nomi is None:
+            if not 1 <= len(x) <= MAX_INGRESSI:
+                raise Errore('servono da 1 a %d ingressi, trovati %d' % (MAX_INGRESSI, len(x)))
+            self.nomi = ['x%d' % i for i in range(len(x))]
+        if len(x) != self.n:
+            raise Errore('il compito ha %d ingressi, la riga ne ha %d' % (self.n, len(x)))
+        for s in SEZIONI:
+            if x in self.dati[s] and self.dati[s][x] != y:
+                raise Errore('uscite incompatibili per lo stesso ingresso: %s in %s vale %s'
+                             % (self.punto(x), s, fmt(self.dati[s][x])))
+        nuovo = all(x not in self.dati[s] for s in SEZIONI)
+        self.dati[sezione][x] = y
+        return nuovo
+
+    def noti(self):
+        return set().union(*(self.dati[s] for s in SEZIONI), *self.auto.values())
+
+    def matrici(self):
+        """Esempi, verifica e prova senza ripetizioni. Precedenza: esempi dati, esempi generati,
+        verifica data, verifica generata, prova."""
+        visti = set()
+        out = []
+        for gruppo in ((self.dati['esempio'], self.auto['esempio']),
+                       (self.dati['verifica'], self.auto['verifica']), (self.dati['prova'],)):
+            punti = []
+            for d in gruppo:
+                nuovi = [(x, y) for x, y in d.items() if x not in visti]
+                visti.update(x for x, _ in nuovi)
+                punti += nuovi
+            X = np.array([x for x, _ in punti], dtype=float).reshape(-1, self.n).T
+            out.append((X, np.array([y for _, y in punti], dtype=float)))
+        return out
+
+    def punto(self, x):
+        return ' '.join('%s=%s' % (a, fmt(v)) for a, v in zip(self.nomi or [], x))
+
+    def formula_vista(self, t):
+        return scrivi(rinomina(t, self.nomi))
+
+
+class Sessione:
+    def __init__(self, memoria, rete):
+        self.memoria = memoria
+        self.rete = rete
+        self.compito = None
+        self.processi = processi_predefiniti()      # processi per la ricerca di usa automatico (1 = in sequenza); vedi parallelo.py
+
+    def chiudi(self):
+        """Ferma i processi di lavoro della ricerca parallela (si riavviano da soli se servono ancora)."""
+        chiudi_processi()
+
+    # ---------------------------------------------------------------- lettura comandi
+    def esegui(self, riga):
+        riga = riga.split('#', 1)[0].strip()
+        if not riga:
+            return []
+        parole = riga.split()
+        cmd, arg = parole[0].lower(), parole[1:]
+        try:
+            f = getattr(self, 'c_' + cmd, None)
+            if f is None:
+                raise Errore('comando sconosciuto: %s (scrivi aiuto)' % cmd)
+            if cmd in SEZIONI:
+                return f(cmd, arg)
+            return f(arg)
+        except Errore as e:
+            return [dict(tipo='errore', messaggio=str(e))]
+        except Exception as e:      # guasto imprevisto: lo si mostra senza chiudere la sessione
+            return [dict(tipo='errore', messaggio='errore interno %s: %s' % (type(e).__name__, e))]
+
+    def serve_compito(self):
+        if self.compito is None:
+            raise Errore('nessun compito aperto: inizia con compito NOME')
+        return self.compito
+
+    def riga_dati(self, arg):
+        parti = ' '.join(arg).split('->')
+        if len(parti) != 2:
+            raise Errore('formato atteso: valori -> risultato')
+        sx, dx = parti[0].split(), parti[1].split()
+        if not sx or len(dx) != 1:
+            raise Errore('formato atteso: valori -> risultato (un solo risultato)')
+        return tuple(numero(a) for a in sx), numero(dx[0])
+
+    # ---------------------------------------------------------------- comandi
+    def c_aiuto(self, arg):
+        return [dict(tipo='aiuto', testo=(Path(QUI / 'LINGUAGGIO.md').read_text(encoding='utf-8')
+                                          if (QUI / 'LINGUAGGIO.md').exists() else 'Vedi LINGUAGGIO.md'))]
+
+    def c_compito(self, arg):
+        if not arg:
+            raise Errore('formato atteso: compito NOME [ingressi N | ingressi NOME1 NOME2 ...]')
+        nome = arg[0]
+        if not nome_valido(nome):
+            raise Errore('nome non valido: %s (lettere, cifre e _, non parole riservate)' % nome)
+        nomi = None
+        if len(arg) > 1:
+            if arg[1].lower() != 'ingressi' or len(arg) < 3:
+                raise Errore('formato atteso: compito NOME ingressi N oppure ingressi NOME1 NOME2 ...')
+            resto = arg[2:]
+            if len(resto) == 1 and resto[0].isdigit():
+                nomi = ['x%d' % i for i in range(intero(resto[0], 1, MAX_INGRESSI, 'ingressi'))]
+            else:
+                if not 1 <= len(resto) <= MAX_INGRESSI:
+                    raise Errore('servono da 1 a %d ingressi' % MAX_INGRESSI)
+                for a in resto:
+                    if not nome_valido(a) or a == nome:
+                        raise Errore('nome di ingresso non valido: %s' % a)
+                if len(set(resto)) != len(resto):
+                    raise Errore('nomi di ingresso ripetuti')
+                nomi = list(resto)
+        self.compito = Compito(nome, nomi)
+        return [dict(tipo='ok', messaggio='compito %s aperto' % nome
+                     + (' (ingressi: %s)' % ', '.join(nomi) if nomi else ''))]
+
+    def c_esempio(self, sezione, arg):
+        c = self.serve_compito()
+        x, y = self.riga_dati(arg)
+        nuovo = c.aggiungi(sezione, x, y)
+        c.azzera()
+        conta = len(c.dati[sezione])
+        msg = '%s %s -> %s (%s: %d)' % (sezione, c.punto(x), fmt(y), sezione, conta)
+        if not nuovo:
+            msg += ' | punto già presente: conta la prima sezione (esempio > verifica > prova)'
+        return [dict(tipo='ok', messaggio=msg)]
+
+    c_verifica = c_esempio
+    c_prova = c_esempio
+
+    def c_processi(self, arg):
+        if not arg:
+            return [dict(tipo='ok', messaggio='processi per la ricerca di usa automatico: %d%s' % (
+                self.processi, ' (in sequenza)' if self.processi == 1 else ' (in parallelo, tempo reale)'))]
+        if len(arg) != 1:
+            raise Errore('formato atteso: processi NUMERO (da 1 a %d; 1 = in sequenza)' % PROCESSI_MASSIMI)
+        n = numero(arg[0])
+        if n != int(n) or not 1 <= n <= PROCESSI_MASSIMI:
+            raise Errore('processi: un intero fra 1 e %d (1 = in sequenza)' % PROCESSI_MASSIMI)
+        self.processi = int(n)
+        return [dict(tipo='ok', messaggio='processi per la ricerca di usa automatico: %d%s' % (
+            self.processi, ' (in sequenza)' if self.processi == 1 else ' (in parallelo: il tempo è tempo reale)'))]
+
+    def c_scomponi(self, arg):
+        c = self.serve_compito()
+        if len(arg) != 1 or arg[0].lower() not in ('sì', 'si', 'no'):
+            raise Errore('formato atteso: scomponi sì | no')
+        c.scomponi = arg[0].lower() != 'no'
+        c.azzera()
+        return [dict(tipo='ok', messaggio='scomposizione a gradini: %s' % (
+            'sì (solo con un controllo con equazione; se non riesce, ricerca normale)' if c.scomponi else 'no'))]
+
+    def c_costante(self, arg):
+        c = self.serve_compito()
+        if not arg:
+            raise Errore('formato atteso: costante VALORE [VALORE ...]')
+        nuove = [numero(a) for a in arg]
+        c.costanti += [v for v in nuove if v not in c.costanti]
+        c.azzera()
+        return [dict(tipo='ok', messaggio='costanti: ' + ' '.join(fmt(v) for v in c.costanti))]
+
+    def c_tempo(self, arg):
+        c = self.serve_compito()
+        if len(arg) == 2 and arg[0].lower() == 'domanda':
+            v = numero(arg[1])
+            if not 0.1 <= v <= 600:
+                raise Errore('tempo domanda: fra 0.1 e 600 secondi')
+            c.tempo_domanda = v
+            return [dict(tipo='ok', messaggio='tempo per cercare un\'alternativa: %s s' % fmt(v))]
+        if len(arg) != 1:
+            raise Errore('formato atteso: tempo SECONDI oppure tempo domanda SECONDI')
+        v = numero(arg[0])
+        if not 0.1 <= v <= 3600:
+            raise Errore('tempo: fra 0.1 e 3600 secondi')
+        c.tempo = v
+        return [dict(tipo='ok', messaggio='tempo di ricerca: %s s CPU' % fmt(v))]
+
+    def c_domande(self, arg):
+        c = self.serve_compito()
+        if len(arg) != 1:
+            raise Errore('formato atteso: domande N')
+        c.domande = intero(arg[0], 0, 50, 'domande')
+        return [dict(tipo='ok', messaggio='domande massime: %d' % c.domande)]
+
+    def c_memoria(self, arg):
+        c = self.serve_compito()
+        if len(arg) != 1 or arg[0].lower() not in MODI:
+            raise Errore('formato atteso: memoria mista | base | spenta')
+        c.modo = arg[0].lower()
+        c.azzera()
+        return [dict(tipo='ok', messaggio='memoria: %s' % c.modo)]
+
+    def c_controllo(self, arg):
+        c = self.serve_compito()
+        if not c.nomi:
+            raise Errore('prima dichiara gli ingressi: compito NOME ingressi A B ...')
+        if len(arg) == 1 and arg[0].lower() == 'nessuno':
+            c.controlli = []
+            c.azzera()
+            return [dict(tipo='ok', messaggio='controlli cancellati')]
+        if not arg:
+            raise Errore('formato atteso: controllo ESPRESSIONE = ESPRESSIONE (con %s)' % RISULTATO)
+        try:
+            k = Controllo(' '.join(arg), c.nomi)
+        except ErroreControllo as e:
+            raise Errore('controllo non valido: %s' % e)
+        c.controlli.append(k)
+        c.azzera()
+        return [dict(tipo='ok', messaggio='controllo %s: %s (controlli: %d)'
+                     % ('aggiunto' if k.equazione else 'aggiunto, condizione', k.testo, len(c.controlli)))]
+
+    def c_intervallo(self, arg):
+        c = self.serve_compito()
+        if len(arg) != 2:
+            raise Errore('formato atteso: intervallo MINIMO MASSIMO')
+        a, b = numero(arg[0]), numero(arg[1])
+        if not a < b:
+            raise Errore('serve MINIMO < MASSIMO')
+        c.intervallo = (a, b)
+        c.azzera()
+        return [dict(tipo='ok', messaggio='intervallo degli ingressi generati: da %s a %s' % (fmt(a), fmt(b)))]
+
+    def pezzi_di(self, c):
+        """(nome, arità, albero) per la grammatica e dict completi per il codice."""
+        voci = []
+        for nome in c.usati:
+            v = next((s for s in self.memoria.soluzioni if s['nome'] == nome), None)
+            if v is None:
+                raise Errore('il pezzo %s non è più in memoria: usa nessuno, poi usa i pezzi esistenti' % nome)
+            voci.append(v)
+        return [(v['nome'], v['arita'], v['albero']) for v in voci], voci
+
+    def grammatica_di(self, c):
+        return grammatica(c.n, c.costanti, self.memoria.libreria(c.modo), c.esteso, self.pezzi_di(c)[0])
+
+    def vista(self, c, g, path, albero):
+        """Formula da mostrare: composta se usa pezzi, altrimenti quella espansa."""
+        if c.usati and path:
+            comp = semplifica(g.nominato(path))
+            if chiamati(comp):
+                return c.formula_vista(comp)
+        return c.formula_vista(semplifica(albero))
+
+    def c_usa(self, arg):
+        c = self.serve_compito()
+        if not c.nomi:
+            raise Errore('prima dichiara gli ingressi: compito NOME ingressi A B ...')
+        if len(arg) == 1 and arg[0].lower() == 'nessuno':
+            c.pezzi = []
+            c.scuola = c.scuola_diretta = False
+            c.azzera()
+            return [dict(tipo='ok', messaggio='nessun pezzo in uso')]
+        if arg and arg[0].lower() == 'automatico' and len(arg) <= 2 and (len(arg) == 1 or arg[1].lower() in ('accanto', 'diretto')):
+            c.scuola = True
+            c.scuola_diretta = len(arg) == 2 and arg[1].lower() == 'diretto'      # 'accanto' è il comportamento predefinito
+            c.azzera()
+            return [dict(tipo='ok', messaggio='pezzi automatici%s: se la ricerca senza pezzi non trova nulla, '
+                         'Skynet prova i pezzi della memoria più promettenti (fino a %d in tutto)'
+                         % (' (ordine diretto, senza i pezzi usati insieme a un ingresso)' if c.scuola_diretta else '',
+                            MAX_PEZZI))]
+        if not arg:
+            raise Errore('formato atteso: usa NOME [NOME ...]  oppure  usa automatico [diretto]  oppure  usa nessuno')
+        nuovi = []
+        for nome in arg:
+            v = next((s for s in self.memoria.soluzioni if s['nome'] == nome), None)
+            if v is None:
+                raise Errore('nessuna formula in memoria con nome %s (vedi mostra memoria)' % nome)
+            if nome == c.nome or nome in c.nomi:
+                raise Errore('il pezzo %s ha lo stesso nome del compito o di un ingresso' % nome)
+            if nome not in c.pezzi and nome not in nuovi:
+                nuovi.append(nome)
+        if len(c.pezzi) + len(nuovi) > MAX_PEZZI:
+            raise Errore('al massimo %d pezzi per compito: ogni pezzo in più allarga la ricerca' % MAX_PEZZI)
+        c.pezzi += nuovi
+        c.azzera()
+        descr = []
+        for nome in c.pezzi:
+            v = next(s for s in self.memoria.soluzioni if s['nome'] == nome)
+            descr.append('%s(%s) = %s' % (nome, ', '.join(v['ingressi']), scrivi(rinomina(v['albero'], v['ingressi']))))
+        return [dict(tipo='ok', messaggio='pezzi in uso: ' + '; '.join(descr))]
+
+    def c_operazioni(self, arg):
+        c = self.serve_compito()
+        if len(arg) != 1 or arg[0].lower() not in ('base', 'estese'):
+            raise Errore('formato atteso: operazioni base | estese')
+        c.esteso = arg[0].lower() == 'estese'
+        c.azzera()
+        return [dict(tipo='ok', messaggio='operazioni: %s' % ('estese (+ - * min max abs floor sin < ?: e anche / sqrt)'
+                     if c.esteso else 'base (come GENESI 1.9)'))]
+
+    def c_cerca(self, arg):
+        c = self.serve_compito()
+        c.azzera()
+        out = self.prepara_controllo(c) if c.controlli else []
+        if not c.dati['esempio'] and not c.auto['esempio']:
+            raise Errore('servono almeno un esempio oppure un controllo con un\'equazione')
+        return out + self.risolvi(c)
+
+    def c_risposta(self, arg):
+        c = self.serve_compito()
+        if c.attesa is None:
+            raise Errore('nessuna domanda in sospeso')
+        p = c.attesa['punto']
+        if '->' in ' '.join(arg):
+            x, y = self.riga_dati(arg)
+            if x != p:
+                raise Errore('la domanda riguarda %s' % c.punto(p))
+        elif len(arg) == 1:
+            y = numero(arg[0])
+        else:
+            raise Errore('formato atteso: risposta VALORE')
+        if c.controlli:
+            ok, definito = c.proprieta.rispetta(np.array(p)[:, None], [y])
+            if definito[0] and not ok[0]:
+                raise Errore('la risposta %s non rispetta il controllo: ricontrolla il valore' % fmt(y))
+        f = c.formula
+        c.aggiungi('esempio', p, y)
+        c.attesa = None
+        c.fatte += 1
+        out = [dict(tipo='ok', messaggio='aggiunto esempio %s -> %s' % (c.punto(p), fmt(y)))]
+        if uguali(valori(f, np.array(p)[:, None], c.n), y).all():
+            out.append(dict(tipo='ok', messaggio='la risposta conferma la formula attuale: cerco altre alternative'))
+            return out + self.chiedi_o_concludi(c)
+        out.append(dict(tipo='ok', messaggio='la risposta esclude la formula attuale: riprendo la ricerca'))
+        c.ricomincia()
+        return out + self.risolvi(c)
+
+    def c_conferma(self, arg):
+        c = self.serve_compito()
+        if c.esito is None:
+            raise Errore('nessuna soluzione da confermare: usa cerca e rispondi alle domande')
+        if c.esito['stato'].startswith('respinta'):
+            raise Errore('la soluzione è %s: non entra in memoria' % c.esito['stato'])
+        nome = arg[0] if arg else c.nome
+        if len(arg) > 1 or not nome_valido(nome):
+            raise Errore('formato atteso: conferma [NOME]')
+        if nome in c.usati:
+            raise Errore('%s è un pezzo usato da questa formula: scegli un altro nome' % nome)
+        prima = {m['formula'] for m in self.memoria.appresi()}
+        X, y = c.matrici()[0]
+        sost = self.memoria.salva(nome, c.n, c.formula, c.nomi, len(y), c.composta)
+        nuovi = [m for m in self.memoria.appresi() if m['formula'] not in prima]
+        return [dict(tipo='memoria', azione='salvata', nome=nome, sostituita=sost,
+                     formula=c.formula_vista(c.composta or c.formula), soluzioni=len(self.memoria.soluzioni),
+                     nuovi_moduli=[m['formula'] for m in nuovi])]
+
+    def c_dimentica(self, arg):
+        if len(arg) != 1:
+            raise Errore('formato atteso: dimentica NOME')
+        if not self.memoria.dimentica(arg[0]):
+            raise Errore('nessuna soluzione in memoria con nome %s' % arg[0])
+        return [dict(tipo='memoria', azione='cancellata', nome=arg[0], soluzioni=len(self.memoria.soluzioni))]
+
+    def c_mostra(self, arg):
+        cosa = arg[0].lower() if arg else ''
+        if cosa == 'memoria':
+            return [dict(tipo='elenco', titolo='soluzioni in memoria',
+                         righe=['%s (%d ingressi): %s | %s' % (s['nome'], s['arita'],
+                                scrivi(rinomina(s.get('composta') or s['albero'], s['ingressi'])), s['data'])
+                                for s in self.memoria.soluzioni] or ['(vuota)'])]
+        if cosa == 'moduli':
+            righe = ['base: ' + scrivi(t) for t in self.memoria.base_unari + self.memoria.base_multi]
+            righe += ['appreso: %s (in %d soluzioni)' % (m['formula'], m['fonti']) for m in self.memoria.appresi()]
+            return [dict(tipo='elenco', titolo='moduli (@ = argomento dei moduli unari)', righe=righe)]
+        if cosa == 'compito':
+            c = self.serve_compito()
+            righe = ['nome: %s | ingressi: %s' % (c.nome, ', '.join(c.nomi) if c.nomi else 'da definire')]
+            for s in SEZIONI:
+                righe += ['%s: %s -> %s' % (s, c.punto(x), fmt(y)) for x, y in c.dati[s].items()]
+            righe += ['controllo: %s' % k.testo for k in c.controlli]
+            if c.pezzi:
+                righe.append('pezzi in uso: ' + ', '.join(c.pezzi))
+            if c.scuola:
+                righe.append('pezzi automatici: sì' + (' (ordine diretto)' if c.scuola_diretta else '')
+                             + (' (scelti: %s)' % ', '.join(c.pezzi_scelti) if c.pezzi_scelti else ''))
+            if c.controlli:
+                righe.append('intervallo degli ingressi generati: da %s a %s' % tuple(map(fmt, c.intervallo)))
+            righe.append('costanti: %s' % (' '.join(map(fmt, c.costanti)) or 'nessuna'))
+            righe.append('tempo %s s | tempo domanda %s s | domande %d | memoria %s | operazioni %s'
+                         % (fmt(c.tempo), fmt(c.tempo_domanda), c.domande, c.modo,
+                            'estese' if c.esteso else 'base'))
+            if c.scuola:
+                righe.append('ricerca con pezzi automatici: %s' % (
+                    'in sequenza' if self.processi == 1 else 'su %d processi in parallelo (il tempo è tempo reale)' % self.processi))
+            if c.attesa:
+                righe.append('domanda in sospeso su %s' % c.punto(c.attesa['punto']))
+            return [dict(tipo='elenco', titolo='compito', righe=righe)]
+        raise Errore('formato atteso: mostra compito | memoria | moduli')
+
+    # ---------------------------------------------------------------- ricerca e dialogo
+    def risolvi(self, c):
+        (X, y), (V, w), _ = c.matrici()
+        lib = self.memoria.libreria(c.modo)
+        out = []
+        if c.modo == 'mista':
+            s = self.memoria.riuso(c.n, [(X, y), (V, w)])
+            if s is not None:
+                c.formula, c.origine = semplifica(s['albero']), 'memoria: ' + s['nome']
+                out.append(dict(tipo='tentativo', numero=1, esempi=len(y), formula=c.formula_vista(c.formula),
+                                errori=0 if len(w) else None, aggiunti=[], origine=c.origine))
+                return out + self.chiedi_o_concludi(c)
+        if c.scomponi and not c.scomposto and c.controlli and c.proprieta.equazioni:
+            c.scomposto = True
+            out += self.prova_scomposizione(c)
+            if c.formula is not None:
+                return out + self.chiedi_o_concludi(c)
+        pezzi = self.pezzi_di(c)[0]
+        if c.scuola:
+            nomi_vietati = set(c.pezzi) | {c.nome} | set(c.nomi or [])
+            candidati = [(s['nome'], s['arita'], s['albero']) for s in self.memoria.soluzioni
+                         if s['nome'] not in nomi_vietati]
+            r = correggi_scuola_parallelo(X, y, V, w, lib, self.rete, c.tempo, c.costanti, esteso=c.esteso,
+                                          pezzi=pezzi, candidati=candidati, preferiti=c.scelti_prima,
+                                          accanto=not c.scuola_diretta, processi=self.processi)
+            c.processi_usati = r.get('processi', 1)
+            c.pezzi_scelti = list(r['pezzi_scelti'])
+            c.diario = dict(fasi=r['fasi'], classifica=r['classifica'])
+            if 'albero' in r:
+                c.scelti_prima = list(c.pezzi_scelti)
+        else:
+            c.processi_usati = 1
+            r = correggi(X, y, V, w, lib, self.rete, c.tempo, c.costanti, esteso=c.esteso, pezzi=pezzi)
+        g = self.grammatica_di(c)       # dopo la ricerca: comprende anche i pezzi scelti da Skynet
+        c.cpu += r['cpu']
+        for i, p in enumerate(r['passi'], 1):
+            if 'albero' not in p:
+                continue
+            out.append(dict(tipo='tentativo', numero=i, esempi=p['esempi'],
+                            formula=self.vista(c, g, p.get('path'), p['albero']),
+                            errori=p.get('errori'), origine='ricerca',
+                            aggiunti=[dict(ingresso=c.punto(a['x']), atteso=a['atteso'], ottenuto=a['ottenuto'])
+                                      for a in p['aggiunti']]))
+        if 'albero' not in r:
+            motivo = r['stop']
+            if motivo == 'limite correzioni':
+                motivo += ' (%d ripartenze)' % RIPARTENZE
+            if c.scuola and r.get('fasi'):
+                motivo += ' | fasi: ' + '; '.join('%s: %s' % (', '.join(f['pezzi']) or 'senza pezzi scelti', f['stop'])
+                                                   for f in r['fasi'])
+            out.append(dict(tipo='nessuna_soluzione', motivo=motivo, cpu=round(c.cpu, 3), processi=c.processi_usati,
+                            stati=r['stati'], completamenti=r['completamenti']))
+            return out
+        c.formula, c.origine = semplifica(r['albero']), 'ricerca'
+        if c.pezzi_scelti:
+            c.origine = 'ricerca con pezzi scelti da Skynet: ' + ', '.join(c.pezzi_scelti)
+        path = r['passi'][-1].get('path')
+        if c.usati and path:
+            comp = semplifica(g.nominato(path))
+            c.composta = comp if chiamati(comp) else None
+        return out + self.chiedi_o_concludi(c)
+
+    # ---------------------------------------------------------------- scomposizione a gradini (0.7.3)
+    def prova_scomposizione(self, c):
+        """Spezza il compito in gradini (vedi scomposizione.py) e cerca ogni gradino come compito normale.
+        Se riesce imposta c.formula (la controprova finale resta quella di sempre); altrimenti lascia c.formula a None
+        e la ricerca normale riparte da zero con tutto il suo tempo."""
+        t0 = perf_counter()
+        F = scomposizione.oracolo(c.proprieta, c.n)
+        albero = scomposizione.scomponi(F, np.random.default_rng(1), c.intervallo, diviso=c.esteso)
+        if albero[0] == 'gradino':
+            return [dict(tipo='ok', messaggio='scomposizione: nessuna forma riconosciuta, ricerca normale')]
+        descr = scomposizione.descrivi(albero, c.nomi)
+        out = [dict(tipo='ok', messaggio='scomposizione: %s' % descr)]
+        gradi = scomposizione.gradini(albero)
+        formule, composte, scelti, cpu = {}, {}, [], 0.
+        for i, G in enumerate(gradi):
+            nomi = [c.nomi[j] for j in G.ingressi]
+            s = Compito('gradino%d' % (i + 1), nomi)
+            s.costanti, s.esteso, s.modo, s.pezzi = list(c.costanti), c.esteso, c.modo, list(c.pezzi)
+            s.scuola, s.scuola_diretta, s.domande = c.scuola, c.scuola_diretta, 0
+            s.tempo = max((c.tempo - (perf_counter() - t0)) / (len(gradi) - i), 1.)
+            S = sonde(len(nomi), set(), massimo=200, limiti=c.intervallo)
+            rng = np.random.default_rng(i + 7)
+            casuali = [tuple(float(v) for v in np.round(rng.uniform(*c.intervallo, len(nomi)), 2) + 0.) for _ in range(30)]
+            semplici = [tuple(float(v) for v in S[:, j]) for j in range(S.shape[1])]
+            for sez, lista_p, quanti in (('esempio', semplici, AUTO_ESEMPI), ('verifica', semplici[AUTO_ESEMPI:], 10),
+                                         ('verifica', casuali, 10)):
+                n = 0
+                for p in lista_p:
+                    if n >= quanti:
+                        break
+                    v = G(dict(zip(G.ingressi, p)))
+                    if v is None or p in s.noti():
+                        continue
+                    s.aggiungi(sez, p, v)
+                    n += 1
+            if not s.dati['esempio']:
+                out.append(dict(tipo='ok', messaggio='gradino %d (%s): nessun punto calcolabile, ricerca normale'
+                                % (i + 1, ', '.join(nomi))))
+                return out
+            self.risolvi(s)
+            cpu += s.cpu
+            e = s.esito
+            if e is None or s.formula is None or e['stato'].startswith('respinta'):
+                c.cpu += cpu
+                out.append(dict(tipo='ok', messaggio='gradino %d (%s) non risolto: ricerca normale sul compito intero'
+                                % (i + 1, ', '.join(nomi))))
+                return out
+            mappa = {'x%d' % k: 'x%d' % j for k, j in enumerate(G.ingressi)}
+            formule[id(G)] = sostituisci(s.formula, mappa)
+            composte[id(G)] = sostituisci(s.composta or s.formula, mappa)
+            scelti += [p for p in s.pezzi_scelti if p not in scelti and p not in c.pezzi]
+            out.append(dict(tipo='ok', messaggio='gradino %d (%s): %s' % (i + 1, ', '.join(nomi), e['formula'])))
+        c.cpu += cpu
+        c.formula = semplifica(scomposizione.ricomponi(albero, formule))
+        c.pezzi_scelti = scelti
+        comp = semplifica(scomposizione.ricomponi(albero, composte))
+        c.composta = comp if chiamati(comp) else None
+        c.origine = 'scomposizione a gradini: ' + descr
+        return out
+
+    # ---------------------------------------------------------------- controllo
+    def punti_generati(self, c, quanti_semplici, quanti_casuali, seme=0):
+        lo, hi = c.intervallo
+        S = sonde(c.n, c.noti(), massimo=4000, limiti=(lo, hi))
+        semplici = [tuple(float(v) for v in S[:, j]) for j in range(S.shape[1])][:quanti_semplici]
+        rng = np.random.default_rng(seme)
+        casuali = [tuple(float(v) for v in np.round(rng.uniform(lo, hi, c.n), 2) + 0.) for _ in range(quanti_casuali)]
+        return semplici, [p for p in casuali if p not in c.noti()]
+
+    def prepara_controllo(self, c):
+        prop = c.proprieta
+        contrari = []
+        for s in SEZIONI:
+            for x, y in c.dati[s].items():
+                ok, definito = prop.rispetta(np.array(x)[:, None], [y])
+                if definito[0] and not ok[0]:
+                    contrari.append('%s %s -> %s' % (s, c.punto(x), fmt(y)))
+        if contrari:
+            raise Errore('dati in contrasto con il controllo: ' + '; '.join(contrari[:3])
+                         + (' e altri %d' % (len(contrari) - 3) if len(contrari) > 3 else ''))
+        if not prop.equazioni:
+            return [dict(tipo='controllo', esempi=0, verifica=0, scartati={},
+                         messaggio='solo condizioni, nessuna equazione: il controllo serve per la controprova')]
+        semplici, casuali = self.punti_generati(c, 400, 60)
+        scartati = {}
+
+        def raccogli(punti, quanti):
+            presi = []
+            for q in punti:
+                if len(presi) >= quanti:
+                    break
+                y, motivo = prop.soluzione(q)
+                if y is None:
+                    chiave = motivo.split(' (')[0]
+                    scartati[chiave] = scartati.get(chiave, 0) + 1
+                else:
+                    presi.append((q, y))
+            return presi
+        es = raccogli(semplici, AUTO_ESEMPI + AUTO_VERIFICA // 2)
+        ca = raccogli(casuali, AUTO_VERIFICA // 2)
+        if len(es) + len(ca) < MIN_GENERATI:
+            motivo = max(scartati, key=scartati.get) if scartati else 'nessun punto disponibile'
+            consiglio = ('aggiungi una condizione che scelga la soluzione, per esempio controllo %s >= 0'
+                         % RISULTATO if motivo.startswith('più soluzioni')
+                         else 'cambia intervallo o controlla l\'equazione')
+            raise Errore('il controllo dà un risultato unico solo in %d punti su %d provati (%s %d): %s'
+                         % (len(es) + len(ca), len(es) + len(ca) + sum(scartati.values()), motivo,
+                            scartati.get(motivo, 0), consiglio))
+        tutti = es[:AUTO_ESEMPI] + es[AUTO_ESEMPI:] + ca
+        for q, y in tutti[:AUTO_ESEMPI]:
+            c.auto['esempio'][q] = y
+        for q, y in tutti[AUTO_ESEMPI:]:
+            c.auto['verifica'][q] = y
+        return [dict(tipo='controllo', esempi=len(c.auto['esempio']), verifica=len(c.auto['verifica']),
+                     scartati=scartati, messaggio='; '.join(k.testo for k in c.controlli))]
+
+    def chiedi_o_concludi(self, c):
+        out = []
+        while True:
+            puo_auto = bool(c.controlli) and bool(c.proprieta.equazioni) and c.auto_fatte < MAX_AUTO
+            puo_utente = c.fatte < c.domande
+            if not puo_auto and not puo_utente:
+                if c.controlli and c.auto_fatte >= MAX_AUTO:
+                    nota = 'raggiunto il limite di %d verifiche automatiche: un\'alternativa potrebbe esistere' % MAX_AUTO
+                elif c.domande == 0:
+                    nota = 'domande disattivate: nessun controllo di alternative'
+                else:
+                    nota = 'domande esaurite: un\'alternativa diversa potrebbe esistere ancora'
+                return out + self.concludi(c, nota)
+            (X, y), (V, w), _ = c.matrici()
+            XA, yA = np.column_stack((X, V)), np.r_[y, w]
+            g = self.grammatica_di(c)
+            S = sonde(c.n, c.noti(), limiti=c.intervallo if c.controlli else None)
+            t0 = process_time()
+            r = cerca_diversa(g, XA, yA, self.rete, c.formula, S, c.tempo_domanda)
+            c.cpu += process_time() - t0
+            if 'albero' not in r:
+                return out + self.concludi(c, 'nessuna alternativa trovata entro il budget (%s)' % r['stop'])
+            p = tuple(float(v) for v in S[:, r['punto']])
+            a = float(valori(c.formula, S[:, [r['punto']]], c.n)[0])
+            b = float(valori(r['albero'], S[:, [r['punto']]], c.n)[0])
+            ipotesi = [dict(formula=c.formula_vista(c.composta or c.formula), valore=a),
+                       dict(formula=self.vista(c, g, r.get('path'), r['albero']), valore=b)]
+            motivo = None
+            if puo_auto:
+                v, motivo = c.proprieta.soluzione(p)
+                if v is not None:
+                    c.auto_fatte += 1
+                    resta = 'A' if uguali(a, v) else ('B' if uguali(b, v) else None)
+                    out.append(dict(tipo='autorisposta', numero=c.auto_fatte, ingresso=c.punto(p), valori=list(p),
+                                    ipotesi=ipotesi, valore=v, resta=resta))
+                    c.auto['esempio'][p] = v
+                    if resta == 'A':
+                        continue
+                    c.ricomincia()
+                    return out + self.risolvi(c)
+            if puo_utente:
+                c.attesa = dict(punto=p, alternativa=r['albero'])
+                return out + [dict(tipo='domanda', numero=c.fatte + 1, ingresso=c.punto(p), valori=list(p),
+                                   ipotesi=ipotesi, motivo_controllo=motivo)]
+            return out + self.concludi(c, 'il controllo non decide su %s (%s) e le domande sono esaurite o disattivate'
+                                       % (c.punto(p), motivo))
+
+    def controprova(self, c):
+        """Prova la formula su punti casuali usando solo i controlli. Restituisce (falliti, saltati, P)."""
+        lo, hi = c.intervallo
+        P = np.random.default_rng(2026).uniform(lo, hi, (c.n, CONTROPROVA))
+        Y = valori(c.formula, P, c.n)
+        ok, definito = c.proprieta.rispetta(P, Y)
+        finito = np.isfinite(Y)
+        falliti = finito & definito & ~ok
+        saltati = finito & ~definito
+        # Un risultato non numerico è giusto dove l'equazione non ha soluzione (per esempio una radice
+        # di un numero negativo) ed è un errore dove la soluzione esiste. Lo si decide punto per punto.
+        nonfiniti = np.flatnonzero(~finito)
+        for j in nonfiniti[:MAX_NONFINITI]:
+            v, _ = c.proprieta.soluzione(tuple(float(a) for a in P[:, j]))
+            if v is None:
+                saltati[j] = True
+            else:
+                falliti[j] = True
+        falliti[nonfiniti[MAX_NONFINITI:]] = True      # oltre il limite: per prudenza contano come errori
+        return falliti, saltati, P
+
+    def concludi(self, c, nota):
+        controprova = None
+        if c.controlli:
+            falliti, saltati, P = self.controprova(c)
+            if falliti.any() and c.giri < MAX_GIRI and c.proprieta.equazioni:
+                aggiunti = []
+                for j in np.flatnonzero(falliti)[:12]:
+                    q = tuple(round(float(v), 6) + 0. for v in P[:, j])
+                    v, _ = c.proprieta.soluzione(q)
+                    if v is not None and q not in c.noti():
+                        c.auto['esempio'][q] = v
+                        aggiunti.append(q)
+                    if len(aggiunti) == 4:
+                        break
+                if aggiunti:
+                    c.giri += 1
+                    evento = dict(tipo='controprova', esito='fallita', punti=CONTROPROVA,
+                                  falliti=int(falliti.sum()), aggiunti=[c.punto(q) for q in aggiunti])
+                    c.ricomincia()
+                    return [evento] + self.risolvi(c)
+            controprova = dict(punti=CONTROPROVA, falliti=int(falliti.sum()), saltati=int(saltati.sum()),
+                               intervallo=list(c.intervallo))
+        (X, y), (V, w), (P, z) = c.matrici()
+        cs, py = sorgenti(c.formula, c.nomi, c.nome, c.composta, self.pezzi_di(c)[1])
+        esiti = controlla(cs, py, c.nome, c.n, [(X, y), (V, w), (P, z)])
+        stato = 'superata' if len(z) or (controprova and not controprova['falliti']) else 'senza prova finale'
+        for nome, (ok_py, ok_c) in zip(SEZIONI, esiti):
+            if not ok_py or ok_c is False:
+                stato = 'respinta ' + nome
+                break
+        if controprova and controprova['falliti'] and not stato.startswith('respinta'):
+            stato = 'respinta controllo'
+        c.esito = dict(tipo='soluzione', formula=c.formula_vista(c.composta or c.formula), stato=stato,
+                       espansa=c.formula_vista(c.formula) if c.composta else None, origine=c.origine,
+                       domande=c.fatte, automatiche=c.auto_fatte, nota=nota, cpu=round(c.cpu, 3), processi=c.processi_usati,
+                       controllo_c='eseguito' if gcc() else 'non eseguito (gcc assente)',
+                       esempi=len(y), verifica=len(w), prova=len(z), controprova=controprova,
+                       C='#include <math.h>\n' + cs, Python=py)
+        return [c.esito]
+
+
+# -------------------------------------------------------------------- uscita testuale
+def testo(e):
+    t = e['tipo']
+    if t == 'ok':
+        return 'OK ' + e['messaggio']
+    if t == 'errore':
+        return 'ERRORE ' + e['messaggio']
+    if t == 'tentativo':
+        s = 'TENTATIVO %d | esempi %d | %s | origine %s' % (e['numero'], e['esempi'], e['formula'], e['origine'])
+        if e.get('errori') is not None:
+            s += ' | errori in verifica %d' % e['errori']
+        for a in e['aggiunti']:
+            s += '\n  controesempio %s: atteso %s, ottenuto %s' % (a['ingresso'], fmt(a['atteso']), fmt(a['ottenuto']))
+        return s
+    if t == 'domanda':
+        a, b = e['ipotesi']
+        s = ('DOMANDA %d | quanto deve valere il risultato per %s ?\n  ipotesi A: %s -> %s\n'
+             '  ipotesi B: %s -> %s\n  rispondi: risposta VALORE'
+             % (e['numero'], e['ingresso'], a['formula'], fmt(a['valore']), b['formula'], fmt(b['valore'])))
+        if e.get('motivo_controllo'):
+            s += '\n  il controllo non decide qui: %s' % e['motivo_controllo']
+        return s
+    if t == 'controllo':
+        s = 'CONTROLLO %s | esempi generati %d | punti di verifica generati %d' % (
+            e['messaggio'], e['esempi'], e['verifica'])
+        if e['scartati']:
+            s += '\n  punti scartati: ' + ', '.join('%s %d' % (k, v) for k, v in e['scartati'].items())
+        return s
+    if t == 'autorisposta':
+        a, b = e['ipotesi']
+        esito = {'A': 'resta A', 'B': 'vale B: riprendo la ricerca', None: 'esclude entrambe: riprendo la ricerca'}[e['resta']]
+        return ('VERIFICA AUTOMATICA %d | per %s due formule danno risultati diversi\n  ipotesi A: %s -> %s\n'
+                '  ipotesi B: %s -> %s\n  il controllo dà %s: %s'
+                % (e['numero'], e['ingresso'], a['formula'], fmt(a['valore']), b['formula'], fmt(b['valore']),
+                   fmt(e['valore']), esito))
+    if t == 'controprova':
+        return ('CONTROPROVA fallita su %d punti di %d: aggiungo agli esempi %s e riparto'
+                % (e['falliti'], e['punti'], '; '.join(e['aggiunti'])))
+    if t == 'soluzione':
+        cp = e.get('controprova')
+        riga_cp = ''
+        if cp:
+            riga_cp = ('\n  controprova: %s su %d punti casuali fra %s e %s%s' % (
+                'superata' if not cp['falliti'] else 'fallita in %d punti' % cp['falliti'], cp['punti'],
+                fmt(cp['intervallo'][0]), fmt(cp['intervallo'][1]),
+                ' (%d punti senza soluzione o dove il controllo non è calcolabile)' % cp['saltati'] if cp['saltati'] else ''))
+        espansa = '\n  formula espansa: %s' % e['espansa'] if e.get('espansa') else ''
+        return ('SOLUZIONE %s | stato %s | origine %s | domande %d | verifiche automatiche %d | %s%s'
+                '\n  dati: esempi %d, verifica %d, prova %d | controllo C %s%s\n  nota: %s\n  C:\n%s  Python:\n%s'
+                % (e['formula'], e['stato'], e['origine'], e['domande'], e.get('automatiche', 0), tempo_testo(e), espansa,
+                   e['esempi'], e['verifica'], e['prova'], e['controllo_c'], riga_cp, e['nota'],
+                   ''.join('    ' + r + '\n' for r in e['C'].splitlines()),
+                   ''.join('    ' + r + '\n' for r in e['Python'].splitlines()))).rstrip()
+    if t == 'nessuna_soluzione':
+        return 'NESSUNA SOLUZIONE | motivo %s | %s | stati %d | completamenti %d' % (
+            e['motivo'], tempo_testo(e), e['stati'], e['completamenti'])
+    if t == 'memoria':
+        if e['azione'] == 'salvata':
+            s = 'MEMORIA salvata %s: %s | soluzioni %d' % (e['nome'], e['formula'], e['soluzioni'])
+            if e['sostituita']:
+                s += ' | sostituisce la precedente con lo stesso nome'
+            if e['nuovi_moduli']:
+                s += '\n  nuovi moduli appresi: ' + '; '.join(e['nuovi_moduli'])
+            return s
+        return 'MEMORIA cancellata %s | soluzioni %d' % (e['nome'], e['soluzioni'])
+    if t == 'elenco':
+        return e['titolo'].upper() + '\n' + '\n'.join('  ' + r for r in e['righe'])
+    if t == 'aiuto':
+        return e['testo']
+    return json.dumps(e, ensure_ascii=False)
+
+
+def tempo_testo(e):
+    """'cpu X s' per la ricerca in sequenza; con più processi il tempo è tempo reale."""
+    if e.get('processi', 1) > 1:
+        return 'tempo reale %s s (ricerca su %d processi)' % (e['cpu'], e['processi'])
+    return 'cpu %s s' % e['cpu']
+
+
+def crea_sessione(memoria=None, rete=None):
+    with np.load(rete or QUI / 'dati' / 'rete13.npz') as z:
+        r = dict(z)
+    return Sessione(Memoria(memoria or QUI / 'memoria_skynet.json'), r)
+
+
+def principale(argv=None):
+    ap = argparse.ArgumentParser(description='Skynet %s: sintesi di formule da esempi (motore GENESI 1.9)' % VERSIONE)
+    ap.add_argument('file', nargs='?', type=Path, help='file di comandi .sky (senza: dialogo interattivo)')
+    ap.add_argument('--json', action='store_true', help='una risposta JSON per riga')
+    ap.add_argument('--memoria', type=Path, default=QUI / 'memoria_skynet.json')
+    ap.add_argument('--rete', type=Path, default=QUI / 'dati' / 'rete13.npz')
+    a = ap.parse_args(argv)
+    s = crea_sessione(a.memoria, a.rete)
+    for flusso in (sys.stdout,):
+        if hasattr(flusso, 'reconfigure'):
+            flusso.reconfigure(encoding='utf-8')
+    interattivo = a.file is None and sys.stdin.isatty()
+    righe = a.file.read_text(encoding='utf-8').splitlines() if a.file else None
+    if interattivo:
+        print('Skynet %s. Scrivi aiuto per i comandi, esci per terminare.' % VERSIONE)
+    errori = 0
+    sorgente = iter(righe) if righe is not None else sys.stdin
+    while True:
+        if interattivo:
+            try:
+                riga = input('skynet> ')
+            except EOFError:
+                break
+        else:
+            riga = next(sorgente, None)
+            if riga is None:
+                break
+        if riga.strip().lower() == 'esci':
+            break
+        if not interattivo and not a.json and riga.split('#', 1)[0].strip():
+            print('> ' + riga.strip())
+        for e in s.esegui(riga):
+            errori += e['tipo'] == 'errore'
+            print(json.dumps(e, ensure_ascii=False) if a.json else testo(e), flush=True)
+    s.chiudi()
+    return 1 if errori and not interattivo else 0
+
+
+if __name__ == '__main__':
+    sys.exit(principale())

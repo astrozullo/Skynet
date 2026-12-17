@@ -1,0 +1,25 @@
+# x^2 + b x + c = 0, radice maggiore: x = (sqrt(b^2 - 4c) - b) / 2, in tre pezzi
+compito discriminante ingressi b c
+controllo risultato = b*b - 4*c
+costante 4
+domande 0
+tempo domanda 2
+cerca
+conferma
+compito numeratore ingressi b c
+controllo risultato = sqrt(b*b - 4*c) - b
+operazioni estese
+usa discriminante
+domande 0
+tempo domanda 2
+cerca
+conferma
+compito radice ingressi b c
+controllo risultato^2 + b*risultato + c = 0
+controllo risultato >= -b/2
+operazioni estese
+usa numeratore
+domande 0
+tempo domanda 2
+cerca
+conferma

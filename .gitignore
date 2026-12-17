@@ -1,0 +1,12 @@
+# Bozza di .gitignore per Skynet (repository pubblico), 17/12/2026
+# Dati e copie: restano solo sul PC
+memoria_skynet.json
+registro/
+.copie/
+pacchetto/
+_tmp*/
+# Impostazioni locali di Claude Code
+.claude/
+# File generati da Python
+__pycache__/
+*.pyc

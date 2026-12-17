@@ -1,0 +1,34 @@
+# Scuola: Skynet sceglie da solo i pezzi della memoria (usa automatico, dalla 0.6).
+# ATTENZIONE: i `conferma` scrivono nella memoria. Per provare senza toccare la tua memoria:
+#   py skynet.py --memoria prova_scuola.json esempi\scuola.sky
+#
+# Lezione 1: una formula corta, confermata come pezzo.
+compito somma_quadrati ingressi a b
+controllo risultato = a*a + b*b
+domande 0
+tempo domanda 2
+cerca
+conferma
+#
+# Lezione 2: un'altra formula che non servirà (distrattore).
+compito media ingressi a b
+controllo 2*risultato = a + b
+domande 0
+tempo domanda 2
+cerca
+conferma
+#
+# Compito nuovo: sqrt(4 p^2 + q^2) ha troppe mosse per la ricerca semplice. Con `usa automatico`
+# Skynet prova prima senza pezzi, poi i pezzi più promettenti: non serve dire quale usare.
+# Qui la memoria ha solo 2 pezzi. Con memorie più grandi questo compito può non riuscire:
+# vedi risultati/ESPERIMENTO-SCUOLA.md.
+compito ipotenusa_doppia ingressi p q
+controllo risultato^2 = 4*p*p + q*q
+controllo risultato >= 0
+intervallo 0 10
+costante 4
+operazioni estese
+usa automatico
+domande 0
+tempo domanda 2
+cerca
