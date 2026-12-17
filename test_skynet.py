@@ -136,6 +136,23 @@ class TestDati(Base):
         self.assertTrue(any('non risolto: ricerca normale' in m for m in msg), msg)
         self.assertEqual(ev[-1]['tipo'], 'nessuna_soluzione')
 
+    def test_scomposizione_termine_misto(self):
+        # 0.7.4: con 2 ingressi riconosce f = G(a) + H(b) + k*a*b (il gradino del tronco di cono)
+        ev = self.run_(['compito tc ingressi D d', 'controllo risultato = 0.261799*(D*D + D*d + d*d)', 'intervallo 1 10',
+                        'costante 0.261799', 'domande 0', 'tempo 10', 'cerca'])
+        sol = self.tipo(ev, 'soluzione')
+        self.assertTrue(sol and sol[0]['stato'] == 'superata', ev[-1])
+        self.assertIn('(gradino(D) + gradino(d) + 0.261799*D*d)', sol[0]['origine'])
+
+    def test_motivo_complessivo_parallelo(self):
+        # 0.7.4: il motivo dice «completamenti» quando tutte le fasi si sono fermate a quel tetto (prima: «tempo»)
+        from parallelo import motivo_complessivo
+        self.assertEqual(motivo_complessivo(['completamenti'] * 4, False), 'completamenti')
+        self.assertEqual(motivo_complessivo(['coda vuota', 'coda vuota'], False), 'coda vuota')
+        self.assertEqual(motivo_complessivo(['completamenti', 'coda vuota'], False), 'coda vuota e completamenti')
+        self.assertEqual(motivo_complessivo(['completamenti', 'tempo'], False), 'tempo')
+        self.assertEqual(motivo_complessivo(['completamenti'], True), 'tempo')
+
     def test_scomposizione_non_tocca_i_compiti_senza_controllo(self):
         ev = self.run_(['compito m ingressi a b'] + ['esempio %d %d -> %d' % (a, b, 2 * a * b) for a, b in
                                                     [(1, 2), (3, 4), (2, 2), (5, 1), (4, 3)]] + ['domande 0', 'cerca'])

@@ -21,7 +21,7 @@ import scomposizione
 from motore import sostituisci
 from time import perf_counter
 
-VERSIONE = '0.7.3'
+VERSIONE = '0.7.4'
 MAX_INGRESSI = 4      # dalla 0.7.1 (prima 3); il motore non ha un limite proprio, il tetto vero sono le 7 mosse
 QUI = Path(__file__).resolve().parent
 SEZIONI = ('esempio', 'verifica', 'prova')

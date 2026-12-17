@@ -128,6 +128,17 @@ def chiudi():
 atexit.register(chiudi)
 
 
+def motivo_complessivo(motivi, ancora_in_corso):
+    """Motivo di una ricerca parallela senza formula (dalla 0.7.4). Prima era «coda vuota» se tutte le fasi lo erano,
+    altrimenti sempre «tempo», anche quando tutte si erano fermate al tetto dei completamenti."""
+    if ancora_in_corso or not motivi:
+        return 'tempo'
+    diversi = sorted(set(motivi))
+    if len(diversi) == 1:
+        return diversi[0]
+    return 'tempo' if 'tempo' in diversi else ' e '.join(diversi)
+
+
 def correggi_scuola_parallelo(x, y, v, w, lib, rete, secondi=10., costanti=(), limite=motore.RIPARTENZE, esteso=False,
                               pezzi=(), candidati=(), preferiti=(), accanto=True, processi=None):
     """Come motore.correggi_scuola (stessi argomenti e stessa forma del risultato), ma con le fasi in parallelo.
@@ -240,8 +251,7 @@ def _parallela(x, y, v, w, lib, rete, secondi, costanti, limite, esteso, pezzi, 
     else:
         ins = []
         prima = next((r for i, r in chiusi if not i), None)
-        r = dict(stop='coda vuota' if chiusi and all(r['stop'] == 'coda vuota' for _, r in chiusi) and not ancora
-                 else 'tempo',
+        r = dict(stop=motivo_complessivo([r['stop'] for _, r in chiusi], bool(ancora)),
                  cpu=0., passi=(prima or {}).get('passi', []), stati=sum(r['stati'] for _, r in chiusi),
                  completamenti=sum(r['completamenti'] for _, r in chiusi))
     r['pezzi_scelti'] = [e['nome'] for e in ins]

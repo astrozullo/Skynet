@@ -6,6 +6,7 @@ quei valori per riconoscere la forma del problema, provando su punti casuali del
   - inversamente proporzionale:     y = g(resto) / x     (solo con operazioni estese, che hanno la divisione)
   - somma con un ingresso:          y = g(resto) + x  oppure  g(resto) - x
   - somma di due parti separate:    y = G(A) + H(B), con A e B gruppi di ingressi disgiunti
+  - termine misto (dalla 0.7.4, solo con 2 ingressi): y = G(a) + H(b) + k*a*b
     (verifica: y(a,b) + y(a',b') = y(a,b') + y(a',b); G(A) = y(A, b0), H(B) = y(a0, B) - y(a0, b0), base 0 o 1)
 Si ripete sulle parti; quelle senza altra forma riconoscibile («gradini») Skynet le cerca come compiti normali.
 Le prove di forma sono solo un indizio: la formula ricomposta passa poi dalla controprova di Skynet come ogni altra.
@@ -84,6 +85,18 @@ def prova_forma(F, rng, limiti, diviso=True):
                 for b0 in (0., 1.):
                     if F({**{a: b0 for a in A}, **{b: b0 for b in B}}) is not None:
                         return ('somma', (list(A), B, b0))
+    if n == 2:                                          # termine misto (dalla 0.7.4): f = G(a) + H(b) + k*a*b
+        a, b = F.ingressi
+        z = F({a: 0., b: 0.})
+        if z is not None:
+            ks = []
+            for p in _punti(F.ingressi, rng, limiti):
+                u, ga, hb = F(p), F({a: p[a], b: 0.}), F({a: 0., b: p[b]})
+                if None in (u, ga, hb) or p[a] * p[b] == 0:
+                    return None
+                ks.append((u - ga - hb + z) / (p[a] * p[b]))
+            if ks[0] != 0 and all(_vicini(k, ks[0]) for k in ks):
+                return ('misto', (a, b, ks[0]))
     return None
 
 
@@ -107,6 +120,17 @@ def scomponi(F, rng, limiti, diviso=True, profondita=0):
                 return None
             return {'per': v, 'diviso': v, 'piu': v - 1., 'meno': v + 1.}[tipo]
         return (tipo, x, scomponi(Funzione([a for a in F.ingressi if a != x], g), rng, limiti, diviso, profondita + 1))
+    if tipo == 'misto':
+        a, b, k = dati
+
+        def Ga(env, F=F, b=b):
+            return F({**env, b: 0.})
+
+        def Hb(env, F=F, a=a):
+            u, w = F({**env, a: 0.}), F({a: 0., b: 0.})
+            return None if u is None or w is None else u - w
+        return ('misto', scomponi(Funzione([a], Ga), rng, limiti, diviso, profondita + 1),
+                scomponi(Funzione([b], Hb), rng, limiti, diviso, profondita + 1), k, a, b)
     A, B, b0 = dati
 
     def G(env, F=F, B=B, b0=b0):
@@ -124,7 +148,7 @@ def gradini(albero):
         return [albero[1]]
     if albero[0] == 'costante':
         return []
-    if albero[0] == 'somma':
+    if albero[0] in ('somma', 'misto'):
         return gradini(albero[1]) + gradini(albero[2])
     return gradini(albero[2])
 
@@ -137,6 +161,9 @@ def descrivi(albero, nomi):
         return '%.12g' % albero[1]
     if t == 'somma':
         return '(%s + %s)' % (descrivi(albero[1], nomi), descrivi(albero[2], nomi))
+    if t == 'misto':
+        return '(%s + %s + %.12g*%s*%s)' % (descrivi(albero[1], nomi), descrivi(albero[2], nomi), albero[3],
+                                            nomi[albero[4]], nomi[albero[5]])
     return '(%s %s %s)' % (descrivi(albero[2], nomi), {'per': '*', 'diviso': '/', 'piu': '+', 'meno': '-'}[t], nomi[albero[1]])
 
 
@@ -150,4 +177,8 @@ def ricomponi(albero, formule):
         return str(float('%.12g' % albero[1]) + 0.)
     if t == 'somma':
         return ('+', ricomponi(albero[1], formule), ricomponi(albero[2], formule))
+    if t == 'misto':
+        k = str(float('%.12g' % albero[3]) + 0.)
+        return ('+', ('+', ricomponi(albero[1], formule), ricomponi(albero[2], formule)),
+                ('*', ('*', k, 'x%d' % albero[4]), 'x%d' % albero[5]))
     return ({'per': '*', 'diviso': '/', 'piu': '+', 'meno': '-'}[t], ricomponi(albero[2], formule), 'x%d' % albero[1])
