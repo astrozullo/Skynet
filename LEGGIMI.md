@@ -1,4 +1,4 @@
-# Skynet 0.7.9
+# Skynet 0.7.10
 
 Prototipo che trova formule a partire da esempi, dialogando tramite un piccolo linguaggio a righe (vedi `LINGUAGGIO.md`), da terminale o da una finestra minima. Il motore è quello di GENESI 1.9. L'italiano resta fuori dal programma: lo traduce Claude in comandi Skynet, e poi traduce le risposte.
 
@@ -44,6 +44,8 @@ Copiati senza modifiche (SHA-256 uguali agli originali del pacchetto GENESI-1.9-
 
 19. **Assiomi, la libreria delle cose certe** (dalla 0.7.9, `assiomi.py`, `assiomi_skynet.json`, comando `assiomi`): separata dai moduli di GENESI e dalla memoria. 30 voci iniziali (aree e volumi classici, identità, fisica, officina, conversioni), ognuna con fonte, unità, campo valido e valori noti; `py assiomi.py` le ricontrolla tutte (formula contro un testo scritto a parte, con prova esatta dove si può e pi trattato come simbolo, unità, valori noti, nessuna coincidenza con i compiti di prova). Skynet le usa per riconoscere subito un compito (qualunque ordine degli ingressi, a meno di un fattore costante; 1 per i prodotti semplici) e come pezzi. Alla `conferma` una formula entra da sola come certa se viene da un controllo `risultato = ...` e supera la prova esatta con frazioni; con radici o pi greco entra come candidata. Dettagli in `LINGUAGGIO.md`, «Assiomi».
 
+20. **Funzioni inverse trovate da Skynet** (dalla 0.7.10, `inverse.py`, comando `inverti`): quando tutte le altre strade falliscono, Skynet applica al risultato le funzioni che conosce (seno, coseno, tangente, esponenziale, logaritmo, quadrato, cubo, reciproco, radice, pezzi a un argomento) e guarda se il risultato trasformato si spiega con gli ingressi. Se sin(risultato) = F, la formula è `inversa_sin(F)`: un'operazione che Skynet crea da sé («il numero y fra -pi/2 e pi/2 con sin(y) = valore») e calcola con la bisezione. Così ricava l'arcoseno dal seno, l'arcocoseno, l'arcotangente, il logaritmo, la radice cubica, senza che gli vengano dati. Confermata, l'inversa diventa un pezzo. Dettagli in `LINGUAGGIO.md`, «Funzioni inverse»; criteri e prove in `risultati/CRITERI_INVERSE.md`.
+
 ## Requisiti
 
 - Python 3.10 o successivo.
@@ -84,6 +86,7 @@ Prova su Windows fatta dall'utente il 14/12/2026 (Python 3.14.5, NumPy 2.4.6, Po
 
 ## Modifiche
 
+- 0.7.10 (18/12/2026): funzioni inverse trovate da Skynet (`inverse.py`, comando `inverti`; punto 20). La tabella delle operazioni di `nucleo13` è sostituita all'avvio da `motore` con una uguale che ricostruisce le inverse dal nome (file GENESI invariato). Corretto l'ordine degli assiomi fra i candidati di `usa automatico` (ora dopo la memoria anche a pari punteggio). 112 test (7 nuovi). Riserva 10/10 dentro la famiglia, nessuna formula falsa fuori, serie vecchie invariate: `risultati/CRITERI_INVERSE.md`. Copia di sicurezza della 0.7.9 in `.copie\skynet_0.7.9_prima_di_inverse.zip`. Nessuna libreria aggiunta, nessun codice di rete.
 - 0.6.3: la classifica di `usa automatico` riconosce anche il pezzo usato due volte con argomenti diversi (somma o differenza) e il pezzo annidato in sé, con identità esatte sui valori (`motore.ipotesi_ripetute`); 4 test nuovi (53 in tutto). Esperimento `risultati/ESPERIMENTO-OFFICINA.md`: sui compiti di officina che richiedono pezzi 7 su 10 contro 0/10, 5/10, 0/10, 0/10 con ordini casuali. Costa circa 1 s in più per compito. Nessuna libreria aggiunta, nessun codice di rete.
 - 0.7.0 (17/12/2026): la ricerca di `usa automatico` va su più processori (`parallelo.py`, comando `processi`; vedi punto 11 sopra e `LINGUAGGIO.md`). `Skynet.pyw` ha la protezione `__main__`. 62 test (6 nuovi in `TestParallelo`). Provata integrata: officina 16/16, matematica a 21 pezzi 29/30, come nella prova a parte. Nessuna libreria aggiunta; `multiprocessing` standard, nessuna connessione di rete scritta da noi (il modulo importa `socket` al suo interno, non usato). Copia di sicurezza della 0.6.4 in `.copie\skynet_0.6.4_prima_di_parallelo.zip`.
 - 0.7.1 (17/12/2026): coppie di pezzi diversi nella classifica (`motore.ipotesi_coppie`, punto 12) e fino a 4 ingressi (`skynet.MAX_INGRESSI`). 66 test (4 nuovi). Serie: officina 4/5 contro 2/5 senza coppie, matematica 3/5 contro 2/5 (nessuno risolto da `base`), più `norma_con_scarto` risolto (2,1 s; prima mai), nessuna regressione. Nessuna libreria aggiunta, nessun codice di rete. Copia di sicurezza della 0.7.0 in `.copie\skynet_0.7.0_prima_di_coppie.zip`.
@@ -113,6 +116,7 @@ Prova su Windows fatta dall'utente il 14/12/2026 (Python 3.14.5, NumPy 2.4.6, Po
 - Scuola (`usa automatico`): la classifica prova ingressi, costanti e un solo argomento composto per pezzo (foglia op foglia con `+ - *`); argomenti più complessi, divisioni, radici o più composti insieme non sono provati. Un pezzo che serve accanto ad altri ingressi (per esempio `ipotenusa(a, b) - a`) finisce in basso nella classifica (posto 11 su 21): `usa automatico` lo risolve dalla 0.6.2 (ipotesi «pezzo ⊕ ingresso» solo se quasi perfetta; `usa automatico diretto` dà l'ordine vecchio). Se la ricerca semplice è l'unica a poter riuscire ma richiede più del 40% del tempo, la scuola la interrompe: non è successo nei compiti provati, ma questo caso non è stato misurato. Provata solo con 11 e 21 pezzi in memoria. Coppie di pezzi (0.7.1): solo somma e differenza, solo pezzi con al più 100 assegnazioni di argomenti (i pezzi a 3 argomenti di solito sono esclusi), solo argomenti semplici.
 - Polinomi (0.7.8): solo polinomi fino al grado 4, rapporti con denominatore fino al grado 2 e loro radici; niente funzioni trigonometriche, esponenziali o tratti. Senza controllo servono più esempi delle incognite (13 per il grado 3 in 2 ingressi). Una formula vera fatta di un prodotto per una radice viene scritta espansa. Le formule trovate così non usano i pezzi della memoria.
 - Assiomi (0.7.9): la prova esatta vale solo per `+ - * /` e potenze intere; «certa» vuol dire uguale alla regola data, non che la regola sia giusta. Un fattore costante lungo (3.14159 al posto di pi) dà formule meno leggibili (`0.999999155 * superficie_cilindro(r, h)`). La libreria non ha blocchi, come la memoria.
+- Inverse (0.7.10): solo quando il risultato si isola applicando una funzione, g(risultato) = F(ingressi); non il risultato che compare in più punti, né le inverse di composizioni. Vicino agli estremi del ramo l'inversa è poco precisa per natura (l'arcoseno vicino a 1: fino a circa 1e-8). Nel codice C due inverse con lo stesso nome e rami diversi nella stessa formula avrebbero lo stesso nome di funzione (non provato con gcc, assente).
 - Il file di memoria non ha blocchi: va usata una sola sessione Skynet alla volta per file.
 
 ## File
@@ -124,6 +128,7 @@ Prova su Windows fatta dall'utente il 14/12/2026 (Python 3.14.5, NumPy 2.4.6, Po
 | `controllo.py` | Lettore sicuro dei controlli, soluzione numerica, controprova |
 | `motore.py` | Ricerca con correzione, ricerca dell'alternativa, sonde, semplificazione |
 | `memoria.py` | Memoria che cresce |
+| `inverse.py` | Funzioni inverse trovate da Skynet: rami, bisezione, codice C/Python (0.7.10) |
 | `assiomi.py`, `assiomi_skynet.json` | Libreria degli assiomi (cose certe), verifica e promozione |
 | `test_assiomi.py` | Test della libreria degli assiomi |
 | `verifica.py` | Codice C/Python e controllo finale |

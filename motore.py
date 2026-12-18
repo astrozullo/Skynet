@@ -16,9 +16,11 @@ Riusa senza modifiche il nucleo GENESI (nucleo13, nucleo14, memoria16).
 import heapq, itertools, math
 from time import process_time
 import numpy as np
+import nucleo13
 from nucleo13 import esegui, codice, Stato, OPS
 from nucleo14 import cerca14, forma, combinazioni, valuta
 from memoria16 import Multi
+import inverse
 
 STATI = 100000
 COMPLETAMENTI = 100000000
@@ -29,6 +31,21 @@ RIPARTENZE = 8     # massimo correzioni con controesempi, come in GENESI 1.9
 ESTESE = {'/': ('R', 'RR', np.divide), 'sqrt': ('R', 'R', np.sqrt)}
 for _k, _v in ESTESE.items():
     OPS.setdefault(_k, _v)
+
+
+class _Operazioni(dict):
+    """Dalla 0.7.10: la tabella delle operazioni di nucleo13, con le stesse voci, che sa anche ricostruire dal nome le
+    operazioni inverse trovate da Skynet (vedi inverse.py). Le inverse non entrano fra le voci, quindi la grammatica e le
+    mosse della ricerca restano quelle di prima; si calcolano solo dove compaiono in una formula (pezzi, memoria)."""
+
+    def __missing__(self, k):
+        if inverse.e_inversa(k):
+            return inverse.operazione(k)
+        raise KeyError(k)
+
+
+OPS = _Operazioni(OPS)
+nucleo13.OPS = OPS          # esegui e tipo di nucleo13 leggono la tabella dal loro modulo (il file non cambia)
 
 
 def sostituisci(t, env):
@@ -138,6 +155,8 @@ def scrivi(t, py=False):
     a = [scrivi(v, py) for v in args]
     if k.startswith('#'):                      # chiamata di un pezzo
         return k[1:] + '(' + ', '.join(a) + ')'
+    if inverse.e_inversa(k):                   # dalla 0.7.10: operazione inversa trovata da Skynet
+        return inverse.chiamata_py(k, a[0]) if py else inverse.nome(k) + '(' + a[0] + ')'
     if k in ('+', '-', '*', '<', '/'):
         return '(%s %s %s)' % (a[0], k, a[1])
     if k == 'if':

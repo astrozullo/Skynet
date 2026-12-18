@@ -20,11 +20,12 @@ from verifica import nome_valido, rinomina, sorgenti, controlla, gcc, chiamati
 from controllo import Controllo, Proprieta, ErroreControllo, RISULTATO
 import scomposizione
 import polinomi
+import inverse
 import assiomi as libreria_assiomi
 from motore import sostituisci
 from time import perf_counter
 
-VERSIONE = '0.7.9'
+VERSIONE = '0.7.10'
 MAX_INGRESSI = 4      # dalla 0.7.1 (prima 3); il motore non ha un limite proprio, il tetto vero sono le 7 mosse
 QUI = Path(__file__).resolve().parent
 SEZIONI = ('esempio', 'verifica', 'prova')
@@ -95,6 +96,7 @@ class Compito:
         self.scomponi = True     # dalla 0.7.3: con un controllo, prima prova a spezzare il compito in gradini (scomponi no per toglierla)
         self.polinomi = True     # dalla 0.7.8: polinomi e rapporti di polinomi ricavati dai punti (polinomi no per toglierli)
         self.assiomi = True      # dalla 0.7.9: riconoscimento diretto e pezzi dalla libreria degli assiomi (assiomi no)
+        self.inverti = True      # dalla 0.7.10: se tutto fallisce, funzioni inverse trovate da Skynet (inverti no)
         self.azzera()
 
     def azzera(self):
@@ -107,6 +109,7 @@ class Compito:
         self.diario = None        # ultima ricerca con pezzi automatici: fasi tentate e classifica dei pezzi
         self.scomposto = False    # scomposizione già tentata in questo cerca (si tenta una volta sola)
         self.polinomiato = False  # polinomi già tentati in questo cerca (dalla 0.7.8, una volta sola)
+        self.invertito = False    # inverse già tentate in questo cerca (dalla 0.7.10, una volta sola)
         self.cpu = 0.
         self.ricomincia()
 
@@ -321,6 +324,16 @@ class Sessione:
         return [dict(tipo='ok', messaggio='polinomi: %s' % (
             'sì (con un controllo prima delle altre strade; senza, se la ricerca normale fallisce)' if c.polinomi
             else 'no'))]
+
+    def c_inverti(self, arg):
+        c = self.serve_compito()
+        if len(arg) != 1 or arg[0].lower() not in ('sì', 'si', 'no'):
+            raise Errore('formato atteso: inverti sì | no')
+        c.inverti = arg[0].lower() != 'no'
+        c.azzera()
+        return [dict(tipo='ok', messaggio='inverse: %s' % (
+            'sì (se tutte le altre strade falliscono, Skynet prova a isolare il risultato con una funzione che conosce)'
+            if c.inverti else 'no'))]
 
     def c_assiomi(self, arg):
         c = self.serve_compito()
@@ -620,7 +633,9 @@ class Sessione:
                          if s['nome'] not in nomi_vietati]
             if c.assiomi and self.assiomi is not None:     # dalla 0.7.9: anche gli assiomi certi, dopo la memoria
                 gia = nomi_vietati | {k[0] for k in candidati}
-                candidati += [k for k in self.assiomi.pezzi() if k[0] not in gia]
+                # dalla 0.7.10 in testa alla lista: la classifica, a pari punteggio, preferisce i candidati più in fondo
+                # (i pezzi imparati più di recente), quindi così gli assiomi vengono davvero dopo la memoria
+                candidati = [k for k in self.assiomi.pezzi() if k[0] not in gia] + candidati
             r = correggi_scuola_parallelo(X, y, V, w, lib, self.rete, c.tempo, c.costanti, esteso=c.esteso,
                                           pezzi=pezzi, candidati=candidati, preferiti=c.scelti_prima,
                                           accanto=not c.scuola_diretta, processi=self.processi)
@@ -662,6 +677,15 @@ class Sessione:
                 return out + altro + self.chiedi_o_concludi(c)
             out += altro
             r['cpu'] = 0.
+        if 'albero' not in r and c.inverti and not c.invertito:
+            # Dalla 0.7.10: se tutto è fallito, Skynet applica al risultato le funzioni che conosce e cerca y con g(y) = F
+            c.invertito = True
+            c.cpu += r['cpu']
+            r['cpu'] = 0.
+            altro = self.prova_inverse(c, X, y, V, w)
+            if c.formula is not None:
+                return out + altro + self.chiedi_o_concludi(c)
+            out += altro
         if 'albero' not in r:
             motivo = r['stop']
             if motivo == 'limite correzioni':
@@ -784,6 +808,121 @@ class Sessione:
         return [dict(tipo='ok', messaggio='polinomi: %s (%s; %.2f s)' % (vista, r['descrizione'],
                                                                           perf_counter() - t0))]
 
+    # ---------------------------------------------------------------- funzioni inverse (0.7.10)
+    def _altri_dal_controllo(self, c, seme):
+        """Con un controllo con equazione: funzione che dà fino a k punti nuovi (X, y) calcolati dal controllo."""
+        if not (c.controlli and c.proprieta.equazioni):
+            return None
+        prop, (lo, hi), rng = c.proprieta, c.intervallo, np.random.default_rng(seme)
+
+        def altri(k):
+            P, v = [], []
+            for _ in range(3 * k):
+                if len(v) >= k:
+                    break
+                p = tuple(float(a) + 0. for a in rng.uniform(lo, hi, c.n))
+                s, _ = prop.soluzione(p)
+                if s is not None:
+                    P.append(p)
+                    v.append(s)
+            return np.array(P, dtype=float).reshape(-1, c.n).T, np.array(v, dtype=float)
+        return altri
+
+    def prova_inverse(self, c, X, y, V, w):
+        """Il passo «cerco y tale che g(y) = F»: applica al risultato le funzioni g che Skynet conosce (vedi inverse.py);
+        dove g è monotona sui risultati e g(risultato) si spiega con gli ingressi (prima i polinomi, poi una ricerca breve
+        per ogni g), la formula è inversa_g(F). Deve tornare su esempi e verifica e, con un controllo, passare la
+        controprova. Al massimo c.tempo secondi. Se riesce imposta c.formula; altrimenti la lascia a None."""
+        t0 = perf_counter()
+        pezzi1 = [(s['nome'], s['albero']) for s in self.memoria.soluzioni if s['arita'] == 1 and s['nome'] != c.nome]
+        if c.assiomi and self.assiomi is not None:
+            pezzi1 += [(n, t) for n, k, t in self.assiomi.pezzi() if k == 1]
+        candidati = []
+        for nome, testo in inverse.trasformazioni(pezzi1):
+            g = inverse.funzione(testo)
+            r = inverse.ramo(g, np.r_[y, w])
+            if r is None:
+                continue
+            z, zw = g(y), g(w)
+            if not (np.isfinite(z).all() and np.isfinite(zw).all()) or inverse.lineare(np.r_[y, w], np.r_[z, zw]):
+                continue
+            candidati.append((nome, testo, g, r, z, zw))
+        if not candidati:
+            return [dict(tipo='ok', messaggio='inverse: nessuna funzione nota è monotona sui risultati (%.2f s)'
+                         % (perf_counter() - t0))]
+        provate = ', '.join(n for n, *_ in candidati)
+        altri0 = self._altri_dal_controllo(c, 710)
+
+        def prova(nome, testo, g, ramo, F, composta, come):
+            k = inverse.chiave(nome, testo, *ramo)
+            f = semplifica((k, F))
+            if not uguali(valori(f, X, c.n), y).all() or (len(w) and not uguali(valori(f, V, c.n), w).all()):
+                return None
+            c.formula = f
+            if c.controlli:
+                t1 = perf_counter()
+                falliti, _, _ = self.controprova(c)
+                c.cpu += perf_counter() - t1
+                if falliti.any():
+                    c.formula = None
+                    return dict(tipo='ok', messaggio='inverse: %s torna sui punti ma non nella controprova (%d punti '
+                                                     'su %d)' % (c.formula_vista(f), int(falliti.sum()), CONTROPROVA))
+            c.composta = semplifica((k, composta)) if composta is not None else None
+            c.origine = 'inversa: %s(risultato) = %s, %s; %s' % (
+                nome, c.formula_vista(F), inverse.descrivi(k).replace('valore', 'quel valore'), come)
+            return dict(tipo='ok', messaggio='inverse: %s(risultato) = %s (%s), quindi risultato = %s, dove %s è %s '
+                                             '(%.2f s)' % (nome, c.formula_vista(F), come, c.formula_vista(f),
+                                                           inverse.nome(k), inverse.descrivi(k), perf_counter() - t0))
+        out = []
+        # 1. polinomi su g(risultato): millisecondi per ogni g
+        for nome, testo, g, ramo, z, zw in candidati:
+            altri = None
+            if altri0 is not None:
+                def altri(k, g=g, ramo=ramo):
+                    Xa, ya = altri0(k)
+                    dentro = (ya >= ramo[0]) & (ya <= ramo[1])
+                    return Xa[:, dentro], g(ya[dentro])
+            r = polinomi.trova(X, z, c.costanti, c.esteso, altri, valuta=lambda f, Z: valori(f, Z, c.n),
+                               scadenza=t0 + c.tempo)
+            if 'albero' not in r:
+                continue
+            e = prova(nome, testo, g, ramo, semplifica(r['albero']), None, 'polinomi: ' + r['descrizione'])
+            if e is not None:
+                out.append(e)
+                if c.formula is not None:
+                    c.pezzi_scelti = []
+                    return out
+        # 2. una ricerca breve su g(risultato) per ogni g, con il tempo che resta diviso fra le g
+        for i, (nome, testo, g, ramo, z, zw) in enumerate(candidati):
+            resto = c.tempo - (perf_counter() - t0)
+            if resto <= .2:
+                break
+            s = Compito('%s_del_risultato' % nome, list(c.nomi))
+            s.costanti, s.esteso, s.modo, s.pezzi = list(c.costanti), c.esteso, c.modo, list(c.pezzi)
+            s.scuola, s.scuola_diretta, s.domande = c.scuola, c.scuola_diretta, 0
+            s.scomponi = s.polinomi = s.inverti = False
+            s.assiomi = c.assiomi
+            s.tempo = max(resto / (len(candidati) - i), .2)
+            for q in range(len(y)):
+                s.aggiungi('esempio', tuple(float(v) for v in X[:, q]), float(z[q]))
+            for q in range(len(w)):
+                p = tuple(float(v) for v in V[:, q])
+                if p not in s.noti():
+                    s.aggiungi('verifica', p, float(zw[q]))
+            self.risolvi(s)
+            c.cpu += s.cpu
+            if s.formula is None or s.esito is None or s.esito['stato'].startswith('respinta'):
+                continue
+            e = prova(nome, testo, g, ramo, s.formula, s.composta, 'ricerca: ' + (s.origine or 'ricerca'))
+            if e is not None:
+                out.append(e)
+                if c.formula is not None:
+                    c.pezzi_scelti = list(s.pezzi_scelti)
+                    return out
+        out.append(dict(tipo='ok', messaggio='inverse: nessuna funzione nota isola il risultato (provate %s; %.2f s)'
+                        % (provate, perf_counter() - t0)))
+        return out
+
     # ---------------------------------------------------------------- scomposizione a gradini (0.7.3)
     def prova_scomposizione(self, c):
         """Spezza il compito in gradini (vedi scomposizione.py) e cerca ogni gradino come compito normale.
@@ -832,6 +971,7 @@ class Sessione:
             s = Compito('gradino%d' % (i + 1), nomi)
             s.costanti, s.esteso, s.modo, s.pezzi = list(c.costanti), c.esteso, c.modo, list(c.pezzi)
             s.scuola, s.scuola_diretta, s.domande = c.scuola, c.scuola_diretta, 0
+            s.inverti = False         # dalla 0.7.10: i gradini restano come prima
             s.tempo = max((tempo - (perf_counter() - t0)) / (len(gradi) - i), minimo)
             # dalla 0.7.5 un gradino può essere ristretto a un lato di una soglia: punti solo nel suo dominio
             dom = [G.limiti(j, c.intervallo) for j in G.ingressi]
@@ -911,6 +1051,7 @@ class Sessione:
                     s.costanti, s.esteso, s.modo, s.pezzi = list(c.costanti), c.esteso, c.modo, list(c.pezzi)
                     s.scuola, s.scuola_diretta, s.domande, s.scomponi = c.scuola, c.scuola_diretta, 0, False
                     s.polinomi = False        # dalla 0.7.8: i lati restano come nella 0.7.6 (pochi esempi)
+                    s.inverti = False         # dalla 0.7.10: idem
                     s.tempo = max((c.tempo - (perf_counter() - t0)) / max(ricerche, 1), .1)
                     ricerche -= 1
                     for q in idx:

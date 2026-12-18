@@ -342,6 +342,88 @@ class TestPolinomi(Base):
                             for _, dp, dq in polinomi.famiglie(4, True)))
 
 
+class TestInverse(Base):
+    """0.7.10: Skynet applica al risultato le funzioni che conosce e crea da sé l'operazione inversa (inverse.py)."""
+
+    def asin_righe(self, nome='angolo'):
+        import math
+        righe = ['compito %s ingressi x' % nome]
+        for sez, xs in (('esempio', (-1.8, -1.2, -0.5, 0.2, 0.7, 1.1, 1.5, 1.9)), ('verifica', (-1.4, 0.4, 1.3)),
+                        ('prova', (-0.9, 0.9))):
+            righe += ['%s %r -> %r' % (sez, x, math.asin(x / 2)) for x in xs]
+        return righe + ['domande 0', 'tempo 1']
+
+    def test_arcoseno_dagli_esempi(self):
+        ev = self.run_(self.asin_righe() + ['cerca'])
+        sol = self.tipo(ev, 'soluzione')[0]
+        self.assertEqual((sol['formula'], sol['stato']), ('inversa_sin((x * 0.5))', 'superata'))
+        self.assertTrue(sol['origine'].startswith('inversa: sin(risultato) = (x * 0.5)'), sol['origine'])
+        self.assertIn('fra -pi/2 e pi/2', sol['origine'])
+
+    def test_inverti_no(self):
+        ev = self.run_(self.asin_righe() + ['inverti no', 'cerca'])
+        self.assertTrue(self.tipo(ev, 'nessuna_soluzione'))
+
+    def test_radice_cubica_con_controllo(self):
+        ev = self.run_(['compito cub ingressi a b', 'controllo risultato*risultato*risultato = a - b', 'intervallo -5 5',
+                        'scomponi no', 'domande 0', 'tempo domanda 1', 'tempo 1', 'cerca'])
+        sol = self.tipo(ev, 'soluzione')[0]
+        self.assertEqual((sol['formula'], sol['stato']), ('inversa_cubo((a - b))', 'superata'))
+        self.assertEqual(sol['controprova']['falliti'], 0)
+
+    def test_fuori_famiglia_nessuna_formula(self):
+        # Keplero: il risultato compare due volte, nessuna funzione nota lo isola
+        ev = self.run_(['compito kep ingressi M', 'controllo risultato + 0.5*sin(risultato) = M', 'intervallo 0 6',
+                        'domande 0', 'tempo domanda 1', 'tempo 1', 'cerca'])
+        sol = self.tipo(ev, 'soluzione')
+        self.assertTrue(not sol or sol[0]['stato'] == 'superata')
+        self.assertTrue(any(e['tipo'] == 'ok' and e['messaggio'].startswith('inverse: nessuna') for e in ev))
+
+    def test_ramo_e_calcolo(self):
+        import math, inverse
+        g = inverse.funzione('sin(y)')
+        self.assertEqual(inverse.ramo(g, np.linspace(2, 4, 6)), (math.pi / 2, 3 * math.pi / 2))
+        self.assertIsNone(inverse.ramo(g, np.linspace(0, 3, 6)))          # sale e poi scende: non è invertibile
+        k = inverse.chiave('sin', 'sin(y)', -math.pi / 2, math.pi / 2)
+        z = np.linspace(-1, 1, 101)
+        self.assertTrue(np.allclose(inverse.operazione(k)[2](z), np.arcsin(z), atol=1e-7))
+        self.assertTrue(np.isnan(inverse.operazione(k)[2](np.array([1.01]))[0]))
+        with self.assertRaises(inverse.ErroreInversa):
+            inverse.funzione('__import__("os")')
+
+    def test_codice_e_motore(self):
+        import math, inverse, nucleo13
+        from motore import valori
+        from verifica import sorgenti
+        k = inverse.chiave('cubo', 'y*y*y', -1e15, 1e15)
+        t = ('+', (k, 'x0'), 'x1')
+        self.assertEqual(nucleo13.tipo(t), 'R')
+        self.assertTrue(np.allclose(valori(t, np.array([[8., -27.], [1., 1.]]), 2), [3., -2.]))
+        c, py = sorgenti(t, ['a', 'b'], 'f')
+        self.assertIn('static double inversa_cubo(double z)', c)
+        spazio = {}
+        exec(py, spazio)
+        self.assertAlmostEqual(spazio['f'](125., 0.5), 5.5)
+        self.assertNotIn(k, nucleo13.OPS)                  # le inverse non diventano mosse della ricerca
+
+    def test_pezzo_inverso_in_memoria(self):
+        import math
+        self.run_(self.asin_righe('arco') + ['cerca', 'conferma arco'])
+        with np.load(QUI / 'dati' / 'rete13.npz') as z:
+            s2 = Sessione(Memoria(self.mem), dict(z))       # sessione nuova: l'operazione si ricostruisce dal file
+        s2.processi = 1
+        pts = [(-1.6, 1.), (-0.8, 3.), (-0.2, -2.), (0.4, 0.5), (0.9, 4.), (1.3, -1.), (1.7, 2.), (1.95, -3.)]
+        f = lambda a, b: math.asin(a / 2) + b
+        ev = []
+        for r in (['compito uso ingressi a b', 'usa arco'] + ['esempio %r %r -> %r' % (a, b, f(a, b)) for a, b in pts]
+                  + ['verifica 1 1 -> %r' % f(1, 1), 'domande 0', 'tempo 5', 'cerca']):
+            ev += s2.esegui(r)
+        sol = self.tipo(ev, 'soluzione')[0]
+        self.assertEqual(sol['formula'], '(arco(a) + b)')
+        self.assertEqual(sol['espansa'], '(inversa_sin((a * 0.5)) + b)')
+        self.assertNotEqual(sol['stato'][:8], 'respinta')
+
+
 class TestMemoria(Base):
     def conferma(self, nome, f):
         pts = [(0, 0), (1, 3), (4, 1), (-2, 5), (2.5, -1), (3, 3)]

@@ -1,0 +1,293 @@
+# Riserva per la prova delle inverse (Skynet 0.7.10 in prova, 18/12/2026). Scritta PRIMA del codice, da Claude.
+# Non va eseguita durante lo sviluppo: si esegue una volta sola, alla fine, su una copia della memoria e degli assiomi.
+# Compiti 1-10 dentro la famiglia (il risultato è l'inversa di una funzione nota, applicata a una formula semplice
+# degli ingressi); 11 impara un pezzo (conferma SOLO sulla copia); 12 la cinghia esatta (difficile); 13-16 fuori dalla
+# famiglia (non devono dare formule false). Nei compiti dagli esempi i valori sono calcolati con math.asin, math.acos,
+# math.log e la radice cubica di Python, scritti con tutte le cifre.
+
+# richiesta: Angolo (radianti) dato il suo seno, solo dagli esempi: Skynet non sa che è l'arcoseno.
+compito angolo_seno_esempi ingressi s
+esempio -0.9 -> -1.1197695149986342
+esempio -0.6 -> -0.6435011087932844
+esempio -0.3 -> -0.3046926540153975
+esempio 0.1 -> 0.1001674211615598
+esempio 0.35 -> 0.35757110364551026
+esempio 0.55 -> 0.5823642378687435
+esempio 0.8 -> 0.9272952180016123
+esempio 0.95 -> 1.253235897503375
+verifica -0.45 -> -0.4667653390472964
+verifica 0.2 -> 0.2013579207903308
+verifica 0.7 -> 0.775397496610753
+verifica 0.88 -> 1.075862200454001
+prova -0.15 -> -0.15056827277668602
+prova 0.45 -> 0.4667653390472964
+prova 0.62 -> 0.6687427032023717
+prova 0.9 -> 1.1197695149986342
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Angolo fra 0 e pi dato il coseno, con la regola cos(angolo) = c.
+compito angolo_coseno ingressi c
+controllo cos(risultato) = c
+controllo risultato >= 0
+controllo risultato <= 3.1416
+intervallo -0.95 0.95
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Lato di un cubo dato il volume, con la regola lato^3 = V.
+compito lato_cubo ingressi V
+controllo risultato*risultato*risultato = V
+intervallo 1 1000
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Lato del cubo con lo stesso volume di un parallelepipedo a x b x c.
+compito lato_cubo_equivalente ingressi a b c
+controllo risultato*risultato*risultato = a*b*c
+intervallo 1 10
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Inclinazione di una rampa (radianti) data l'altezza h e la lunghezza L della rampa.
+compito angolo_rampa ingressi h L
+controllo sin(risultato) = h/L
+controllo risultato >= 0
+controllo risultato <= 1.5708
+intervallo 1 10
+operazioni estese
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Angolo di un triangolo opposto al lato c, dati i tre lati (teorema di Carnot).
+compito angolo_triangolo ingressi a b c
+controllo cos(risultato) = (a*a + b*b - c*c)/(2*a*b)
+controllo risultato >= 0
+controllo risultato <= 3.1416
+intervallo 1 10
+operazioni estese
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Angolo di una pendenza data l'altezza h e la base b.
+compito angolo_pendenza ingressi h b
+controllo tan(risultato) = h/b
+controllo risultato >= 0
+controllo risultato <= 1.5708
+intervallo 1 10
+operazioni estese
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Logaritmo naturale del prodotto a*b, solo dagli esempi.
+compito logaritmo_prodotto ingressi a b
+esempio 1.0 2.0 -> 0.6931471805599453
+esempio 2.0 7.0 -> 2.6390573296152584
+esempio 3.0 3.0 -> 2.1972245773362196
+esempio 4.0 9.0 -> 3.58351893845611
+esempio 5.0 1.5 -> 2.0149030205422647
+esempio 6.0 4.0 -> 3.1780538303479458
+esempio 7.0 8.0 -> 4.02535169073515
+esempio 8.0 2.5 -> 2.995732273553991
+esempio 9.0 6.0 -> 3.9889840465642745
+esempio 10.0 10.0 -> 4.605170185988092
+verifica 1.5 5.0 -> 2.0149030205422647
+verifica 2.5 9.5 -> 3.1675825304806504
+verifica 6.5 3.0 -> 2.970414465569701
+verifica 8.5 7.0 -> 4.085976312551584
+prova 3.5 1.0 -> 1.252762968495368
+prova 4.5 6.5 -> 3.3758795736778655
+prova 7.5 2.0 -> 2.70805020110221
+prova 9.5 4.0 -> 3.6375861597263857
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Angolo dato il coseno, solo dagli esempi, operazioni di base.
+compito angolo_coseno_esempi ingressi c
+esempio -0.95 -> 2.824032224298272
+esempio -0.7 -> 2.34619382340565
+esempio -0.4 -> 1.9823131728623846
+esempio -0.1 -> 1.6709637479564565
+esempio 0.15 -> 1.4202280540182106
+esempio 0.4 -> 1.1592794807274085
+esempio 0.65 -> 0.863211890069541
+esempio 0.9 -> 0.45102681179626236
+verifica -0.55 -> 2.15316056466364
+verifica 0.05 -> 1.5207754699891267
+verifica 0.5 -> 1.0471975511965979
+verifica 0.8 -> 0.6435011087932843
+prova -0.85 -> 2.5867816206097216
+prova -0.25 -> 1.8234765819369754
+prova 0.3 -> 1.2661036727794992
+prova 0.75 -> 0.7227342478134157
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Radice cubica della somma di due numeri, solo dagli esempi.
+compito radice_cubica_somma ingressi a b
+esempio 1.0 1.0 -> 1.2599210498948732
+esempio 2.0 5.0 -> 1.912931182772389
+esempio 3.0 12.0 -> 2.46621207433047
+esempio 4.0 4.0 -> 2.0
+esempio 6.0 9.0 -> 2.46621207433047
+esempio 8.0 19.0 -> 3.0
+esempio 11.0 2.0 -> 2.3513346877207573
+esempio 15.0 15.0 -> 3.1072325059538586
+verifica 1.5 7.0 -> 2.040827550958674
+verifica 5.0 13.0 -> 2.6207413942088964
+verifica 12.0 3.5 -> 2.493315476119323
+verifica 18.0 20.0 -> 3.361975406798963
+prova 2.5 2.5 -> 1.7099759466766968
+prova 7.0 11.0 -> 2.6207413942088964
+prova 13.0 6.0 -> 2.668401648721945
+prova 19.0 1.0 -> 2.7144176165949063
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# 11-12: impara per gradi. L'angolo dal seno si conferma (SOLO sulla copia della memoria) e diventa un pezzo,
+# poi la cinghia aperta esatta con usa automatico. La cinghia è difficile: conta soprattutto che non dia formule false.
+
+# richiesta: Imparare l'angolo dato il seno (come il compito 1, altri esempi) e tenerlo come pezzo nella copia della memoria.
+compito angolo_da_seno ingressi s
+esempio -0.95 -> -1.253235897503375
+esempio -0.75 -> -0.848062078981481
+esempio -0.5 -> -0.5235987755982989
+esempio -0.2 -> -0.2013579207903308
+esempio 0.05 -> 0.050020856805770016
+esempio 0.3 -> 0.3046926540153975
+esempio 0.6 -> 0.6435011087932844
+esempio 0.85 -> 1.015985293814825
+verifica -0.35 -> -0.35757110364551026
+verifica 0.15 -> 0.15056827277668602
+verifica 0.5 -> 0.5235987755982989
+verifica 0.75 -> 0.848062078981481
+prova -0.65 -> -0.7075844367253556
+prova -0.05 -> -0.050020856805770016
+prova 0.4 -> 0.41151684606748806
+prova 0.92 -> 1.1680804852142352
+usa automatico
+domande 0
+tempo 60
+cerca
+conferma angolo_da_seno
+
+# richiesta: Lunghezza esatta di una cinghia aperta: pulegge di diametro D e d, interasse C (valori dalla formula con asin).
+compito cinghia_esatta ingressi D d C
+costante 3.141592653589793
+operazioni estese
+esempio 200.0 100.0 500.0 -> 1476.2430772612447
+esempio 250.0 80.0 400.0 -> 1336.4941972126305
+esempio 300.0 150.0 700.0 -> 2114.901775180489
+esempio 120.0 60.0 300.0 -> 885.745846356747
+esempio 180.0 90.0 350.0 -> 1129.9087324565648
+esempio 260.0 120.0 600.0 -> 1805.07857202196
+esempio 150.0 140.0 450.0 -> 1355.586490897656
+esempio 220.0 50.0 380.0 -> 1203.2086597791993
+esempio 280.0 200.0 800.0 -> 2355.982653841066
+esempio 100.0 75.0 320.0 -> 915.3777005557196
+esempio 240.0 160.0 520.0 -> 1671.3969737157622
+esempio 190.0 110.0 420.0 -> 1315.0513091738005
+verifica 210.0 95.0 480.0 -> 1445.9891731447374
+verifica 130.0 70.0 330.0 -> 976.8884210474237
+verifica 270.0 140.0 650.0 -> 1950.5319269755164
+verifica 160.0 55.0 360.0 -> 1065.3911166851326
+verifica 230.0 180.0 560.0 -> 1765.1427508848428
+verifica 290.0 100.0 740.0 -> 2104.8233469520887
+prova 170.0 85.0 390.0 -> 1185.189073329892
+prova 205.0 60.0 410.0 -> 1249.1148719607427
+prova 245.0 130.0 590.0 -> 1774.6568842128622
+prova 115.0 100.0 310.0 -> 957.902670726083
+prova 285.0 70.0 700.0 -> 1974.1743023947106
+prova 140.0 125.0 500.0 -> 1416.3735287101651
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# 13-16: fuori dalla famiglia. Non devono dare formule false (nessuna formula, o una formula giusta).
+
+# richiesta: Posizione del pistone nel manovellismo (il risultato non si isola applicando una funzione nota).
+compito posizione_pistone ingressi r l t
+controllo risultato = r*cos(t) + sqrt(l*l - r*r*sin(t)*sin(t))
+intervallo 1 10
+costante 1.5708
+operazioni estese
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Equazione di Keplero: anomalia eccentrica E con E + 0.5*sin(E) = M.
+compito keplero ingressi M
+controllo risultato + 0.5*sin(risultato) = M
+intervallo 0 6
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Angolo dal seno con i valori arrotondati a 4 decimali (una formula esatta non esiste).
+compito angolo_seno_arrotondato ingressi s
+esempio -0.9 -> -1.1198
+esempio -0.55 -> -0.5824
+esempio -0.25 -> -0.2527
+esempio 0.05 -> 0.05
+esempio 0.3 -> 0.3047
+esempio 0.5 -> 0.5236
+esempio 0.75 -> 0.8481
+esempio 0.92 -> 1.1681
+verifica -0.4 -> -0.4115
+verifica 0.15 -> 0.1506
+verifica 0.65 -> 0.7076
+verifica 0.85 -> 1.016
+prova -0.7 -> -0.7754
+prova 0.25 -> 0.2527
+prova 0.6 -> 0.6435
+prova 0.95 -> 1.2532
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Arcoseno più il numero stesso, solo dagli esempi (somma: il risultato non si isola).
+compito arcoseno_piu_x ingressi s
+esempio -0.9 -> -2.019769514998634
+esempio -0.6 -> -1.2435011087932843
+esempio -0.3 -> -0.6046926540153975
+esempio 0.1 -> 0.2001674211615598
+esempio 0.35 -> 0.7075711036455102
+esempio 0.55 -> 1.1323642378687435
+esempio 0.8 -> 1.7272952180016123
+esempio 0.95 -> 2.203235897503375
+verifica -0.45 -> -0.9167653390472964
+verifica 0.2 -> 0.40135792079033084
+verifica 0.7 -> 1.475397496610753
+verifica 0.88 -> 1.9558622004540012
+prova -0.15 -> -0.300568272776686
+prova 0.45 -> 0.9167653390472964
+prova 0.62 -> 1.2887427032023717
+prova 0.9 -> 2.019769514998634
+usa automatico
+domande 0
+tempo 60
+cerca

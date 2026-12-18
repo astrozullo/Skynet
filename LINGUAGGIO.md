@@ -79,6 +79,18 @@ I coefficienti si riconoscono come frazioni semplici (denominatore fino a 24) di
 - Non copre funzioni trigonometriche, esponenziali, logaritmi, formule a tratti, gradi più alti: per queste restano le strade di prima.
 - `polinomi no` lo spegne per il compito. Una formula trovata così non usa i pezzi della memoria (è scritta con gli ingressi).
 
+## Funzioni inverse (dalla 0.7.10)
+
+Skynet costruisce le formule in avanti, con le operazioni che conosce; alcune risposte non si possono scrivere così, per esempio l'angolo il cui seno vale s (l'arcoseno). Quando tutte le altre strade falliscono (ricerca, polinomi, soglie, scomposizione), Skynet fa da sé il passaggio «cerco y tale che g(y) = ...»: applica al **risultato** degli esempi le funzioni che conosce, cioè `sin cos tan exp log`, il quadrato, il cubo, il reciproco, la radice, e i pezzi a un argomento della memoria e degli assiomi scritti con `+ - * / sqrt sin`. Per ogni funzione g:
+1. g deve essere definita e sempre crescente o sempre decrescente su tutti i risultati (altrimenti la risposta non sarebbe unica); le g che danno una retta del risultato si saltano;
+2. il tratto («ramo») si allarga finché g resta così; gli estremi si riconoscono come numeri semplici o frazioni di pi greco (per il seno da -pi/2 a pi/2);
+3. Skynet guarda se g(risultato) si spiega con gli ingressi: prima con i polinomi, poi con una ricerca breve per ogni g (con un controllo usa anche altri punti del controllo).
+Se sin(risultato) = x/2, la formula è `inversa_sin((x * 0.5))`: `inversa_sin` è un'operazione nuova, «il numero y fra -pi/2 e pi/2 con sin(y) = valore», che Skynet calcola con la bisezione (fino al numero macchina più vicino) e che fuori dai valori del seno non dà un numero. Mostra `inverse: sin(risultato) = ..., quindi risultato = ..., dove inversa_sin è ...`, origine `inversa: ...`. La formula deve tornare su esempi e verifica e, con un controllo, passare la controprova. Il codice C e Python consegnato contiene una funzione ausiliaria per ogni inversa, e il controllo finale prova quel codice.
+
+Per dare un controllo con l'angolo si scrive la regola in forma implicita, con le condizioni che scelgono il ramo: `controllo sin(risultato) = h/L`, `controllo risultato >= 0`, `controllo risultato <= 1.5708`.
+
+Una formula con un'inversa si conferma come le altre e diventa un pezzo (per esempio `conferma arco`, poi `usa arco` o `usa automatico` in un compito più grande). Fra gli assiomi resta candidata (la prova esatta non si può fare). Costa al massimo `tempo` secondi in più, solo quando tutto il resto è già fallito. `inverti no` la spegne per il compito. Non copre il risultato che compare in più punti (per esempio E + 0.5*sin(E) = M) né le inverse di composizioni di funzioni.
+
 ## Soglie dagli esempi (dalla 0.7.6)
 
 Senza controllo, se la ricerca normale non trova una formula (e `scomponi sì`, il predefinito), Skynet prova una formula a tratti ricavata dagli esempi. Ordina gli esempi per un ingresso, o per la differenza fra due ingressi; cerca una formula sui 3 (poi 4) esempi più bassi e una sui più alti, con una ricerca breve; se insieme spiegano tutti gli esempi, la soglia sta nel buco fra i due gruppi. Sceglie il decimale più corto nel buco, con l'uguale dalla parte bassa (`x <= soglia`), e lo dice: `soglia dagli esempi: q fra 100 e 130, scelta 100 (q <= 100); per fissarla meglio aggiungi esempi in quel tratto`. La formula deve spiegare anche la verifica; poi passa i controlli di sempre. Servono almeno 6 esempi, 3 per parte. Se gli esempi non coprono bene il tratto vicino alla soglia, la soglia scelta può essere sbagliata dentro il buco: conviene dare esempi vicini alla soglia vera. Il tempo totale può arrivare a circa il doppio di `tempo`.
@@ -142,6 +154,7 @@ cerca
 | `processi N` | 4 (1 se il PC ha meno di 5 processori logici) | Processi per la ricerca di `usa automatico` (da 1 a 8; 1 = in sequenza). Vale per la sessione, non per il compito. `processi` da solo mostra il valore. Vedi «Su più processori». |
 | `scomponi sì` / `scomponi no` | sì | Scomposizione a gradini prima della ricerca, solo con un controllo con equazione (vedi «Controlli», punto 3). Vale per il compito. |
 | `polinomi sì` / `polinomi no` | sì | Polinomi e rapporti di polinomi ricavati dai punti (vedi «Polinomi dagli esempi»). Vale per il compito. |
+| `inverti sì` / `inverti no` | sì | Funzioni inverse trovate da Skynet quando tutte le altre strade falliscono (vedi «Funzioni inverse»). Vale per il compito. |
 | `assiomi sì` / `assiomi no` | sì | Riconoscimento diretto e pezzi dalla libreria degli assiomi (vedi «Assiomi»). Vale per il compito. Con `--senza-assiomi` all'avvio sono spenti per tutta la sessione. |
 | `domande N` | 3 | Numero massimo di domande all'utente per compito (0 = nessuna). |
 | `memoria mista` | sì | Moduli di base GENESI + moduli appresi + riuso delle formule confermate. |

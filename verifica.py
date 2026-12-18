@@ -4,6 +4,7 @@ import ctypes, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 import numpy as np
 from motore import scrivi
+import inverse
 
 RISERVATI = {
     'auto', 'break', 'case', 'char', 'const', 'continue', 'default', 'do', 'double', 'else', 'enum',
@@ -22,7 +23,7 @@ RISERVATI = {
 
 def nome_valido(s):
     return bool(re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,40}', s)) and s.lower() not in RISERVATI \
-        and not re.fullmatch(r'x[0-9]+', s)
+        and not re.fullmatch(r'x[0-9]+', s) and not s.lower().startswith(inverse.PREFISSO)
 
 
 def rinomina(t, nomi):
@@ -57,8 +58,14 @@ def sorgenti(t, nomi, nome='soluzione', composta=None, pezzi=()):
                 aus_py.append('def %s(%s):\n    return %s\n' % (p['nome'], ', '.join(p['ingressi']), scrivi(corpo, True)))
         t = composta
     t = rinomina(t, nomi)
+    # dalla 0.7.10: una funzione ausiliaria per ogni operazione inversa (nel corpo dei pezzi o nella formula)
+    inv = inverse.chiavi(t)
+    for p in pezzi:
+        if composta is not None and p['nome'] in set(chiamati(composta)):
+            inv += [k for k in inverse.chiavi(p['albero']) if k not in inv]
+    aus_c = [inverse.aiuto_c(k) for k in inv] + aus_c
     c = '\n'.join(aus_c + ['double ' + nome + '(' + ', '.join('double ' + a for a in nomi) + '){return ' + scrivi(t) + ';}'])
-    py = 'import math\n' + ''.join(aus_py) + 'def ' + nome + '(' + ', '.join(nomi) + '):\n    return ' + scrivi(t, True) + '\n'
+    py = 'import math\n' + (inverse.AIUTO_PY if inv else '') + ''.join(aus_py) + 'def ' + nome + '(' + ', '.join(nomi) + '):\n    return ' + scrivi(t, True) + '\n'
     return c, py
 
 
