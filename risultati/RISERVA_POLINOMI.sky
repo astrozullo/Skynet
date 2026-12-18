@@ -1,0 +1,172 @@
+# Riserva per la prova dei polinomi (Skynet 0.7.8 in prova, 18/12/2026). Scritta PRIMA del codice, da Claude.
+# Non va eseguita durante lo sviluppo: si esegue una volta sola, alla fine, su una copia della memoria. Nessuna conferma.
+# Compiti 1-11 dentro la famiglia (polinomi, rapporti di polinomi, radici di questi); 12-13 fuori (non devono dare
+# formule false). Le costanti date sono solo quelle scritte qui (per la calotta solo pi).
+
+# richiesta: Volume di una calotta sferica dati r e h, con la sola costante pi (niente pi/3, niente 3, niente divisione).
+compito volume_calotta ingressi r h
+controllo risultato = 3.14159*h*h*(3*r - h)/3
+intervallo 1 10
+costante 3.14159
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Volume di un tronco di piramide a basi quadrate di lato a e b, altezza h.
+compito volume_tronco_piramide ingressi a b h
+controllo risultato = h*(a*a + a*b + b*b)/3
+intervallo 1 10
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Volume di un ellissoide di semiassi a, b, c.
+compito volume_ellissoide ingressi a b c
+controllo risultato = 4*3.14159*a*b*c/3
+intervallo 1 10
+costante 3.14159
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Volume di una botte (formula approssimata) dati diametro al centro D, alle basi d, altezza h.
+compito volume_botte ingressi D d h
+controllo risultato = 3.14159*h*(2*D*D + d*d)/12
+intervallo 1 10
+costante 3.14159
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Momento d'inerzia di una sezione rettangolare cava (esterno B x H, interno b x h).
+compito inerzia_rettangolo_cavo ingressi B H b h
+controllo risultato = (B*H*H*H - b*h*h*h)/12
+intervallo 1 10
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Superficie totale di un cilindro dati raggio r e altezza h.
+compito superficie_cilindro ingressi r h
+controllo risultato = 2*3.14159*r*(r + h)
+intervallo 1 10
+costante 3.14159
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Resistenza equivalente di tre resistenze in parallelo.
+compito parallelo_tre ingressi r1 r2 r3
+controllo risultato = 1/(1/r1 + 1/r2 + 1/r3)
+intervallo 1 10
+operazioni estese
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Diagonale di un parallelepipedo di lati a, b, c.
+compito diagonale_parallelepipedo ingressi a b c
+controllo risultato = sqrt(a*a + b*b + c*c)
+intervallo 1 10
+operazioni estese
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Volume di un cono dati raggio r e altezza h, solo da esempi (nessun controllo), con la sola costante pi.
+compito volume_cono_esempi ingressi r h
+costante 3.14159
+esempio 4.8 9.2 -> 221.97218303999998
+esempio 5.7 8.5 -> 289.19906745
+esempio 4.4 6.1 -> 123.66973754666667
+esempio 4.4 3.9 -> 79.06753712000001
+esempio 6.2 7.1 -> 285.8051030533333
+esempio 8.7 3.2 -> 253.63941023999996
+esempio 7.4 7.4 -> 424.34922205333334
+esempio 8.8 3.1 -> 251.3942205866667
+esempio 9.3 2.0 -> 181.1440794
+esempio 4.9 9.4 -> 236.34600448666666
+esempio 5.7 3.6 -> 122.48431092
+esempio 5.5 5.3 -> 167.8918055833333
+esempio 6.7 5.3 -> 249.14588934333327
+esempio 9.1 4.7 -> 407.5762730433333
+esempio 3.9 9.0 -> 143.3507517
+esempio 9.3 5.3 -> 480.03181041
+verifica 8.5 3.2 -> 242.11186933333332
+verifica 5.9 8.0 -> 291.6233277333334
+verifica 8.4 2.3 -> 169.94745264
+verifica 6.4 5.9 -> 253.0697352533334
+verifica 5.8 7.7 -> 271.2532581733333
+verifica 3.3 2.1 -> 23.948340569999996
+prova 8.9 6.3 -> 522.5752221900001
+prova 9.6 1.3 -> 125.46253824
+prova 4.7 4.6 -> 106.40984208666667
+prova 8.8 3.8 -> 308.16065749333336
+prova 5.9 7.8 -> 284.33274454
+prova 4.0 5.5 -> 92.15330666666667
+usa automatico
+domande 0
+tempo 30
+cerca
+
+# richiesta: Area di una corona circolare dati i diametri D e d, solo da esempi (nessun controllo), con la sola costante pi.
+compito area_corona_esempi ingressi D d
+costante 3.14159
+esempio 4.2 5.1 -> -6.573777074999998
+esempio 9.0 3.4 -> 54.538002399999996
+esempio 6.4 9.6 -> -40.21235199999999
+esempio 7.5 8.9 -> -18.032726600000007
+esempio 2.4 7.2 -> -36.1911168
+esempio 5.4 4.5 -> 6.997891725000002
+esempio 1.6 2.4 -> -2.5132719999999993
+esempio 1.6 8.1 -> -49.519312375
+esempio 8.9 6.0 -> 33.937025975000005
+esempio 2.7 1.4 -> 4.186168675
+verifica 6.4 1.2 -> 31.038909200000006
+verifica 6.1 3.3 -> 20.671662199999993
+verifica 3.8 4.7 -> -6.008290875000003
+verifica 9.3 2.7 -> 62.203482
+prova 1.4 9.0 -> -62.077818400000005
+prova 4.0 8.8 -> -48.25482240000001
+prova 2.0 4.3 -> -11.380409774999999
+prova 7.6 6.3 -> 14.192132825
+usa automatico
+domande 0
+tempo 30
+cerca
+
+# richiesta: Superficie laterale di un tronco di cono dati i raggi R e r e l'altezza h.
+compito superficie_tronco_cono ingressi R r h
+controllo risultato = 3.14159*(R + r)*sqrt((R - r)*(R - r) + h*h)
+intervallo 1 10
+costante 3.14159
+operazioni estese
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta (fuori famiglia): Tensione di scarica di un condensatore, V0 per e alla -t/5.
+compito tensione_scarica ingressi V0 t
+controllo risultato = V0*exp(-t/5)
+intervallo 1 10
+usa automatico
+domande 0
+tempo 30
+cerca
+
+# richiesta (fuori famiglia): Tariffa a scaglioni, 2 al pezzo fino a 5 pezzi, poi 1.5 al pezzo più 2.5.
+compito tariffa_scaglioni ingressi q
+controllo risultato = se(q < 5, 2*q, 1.5*q + 2.5)
+intervallo 0 20
+domande 0
+tempo 30
+cerca

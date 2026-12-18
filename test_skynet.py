@@ -101,7 +101,7 @@ class TestDati(Base):
     def test_scomposizione_a_gradini(self):
         # 0.7.3: con un controllo il compito si spezza in gradini; la formula ricomposta passa la controprova e si conferma
         righe = ['compito toro ingressi R r', 'controllo risultato = 2*3.14159*3.14159*R*r*r', 'intervallo 1 10',
-                 'costante 3.14159', 'domande 0', 'tempo 10']
+                 'costante 3.14159', 'domande 0', 'tempo 10', 'polinomi no']   # 0.7.8: qui si prova la scomposizione
         ev = self.run_(righe + ['scomponi no', 'tempo 2', 'cerca'])   # scomponi no: solo la ricerca normale
         self.assertFalse(any(e.get('origine', '').startswith('scomposizione') for e in self.tipo(ev, 'soluzione')))
         self.assertFalse(any(e['tipo'] == 'ok' and e['messaggio'].startswith('scomposizione:') for e in ev))
@@ -118,12 +118,12 @@ class TestDati(Base):
 
     def test_scomposizione_solo_sbucciature_e_somma(self):
         ev = self.run_(['compito p ingressi a b c', 'controllo risultato = 0.25*a*b*c', 'intervallo 1 10',
-                        'costante 0.25', 'domande 0', 'cerca'])
+                        'costante 0.25', 'domande 0', 'polinomi no', 'cerca'])
         sol = self.tipo(ev, 'soluzione')[0]
         self.assertEqual(sol['stato'], 'superata')
         self.assertNotIn('gradino(', sol['origine'])        # tutto sbucciato: nessun gradino da cercare
         ev = self.run_(['compito s ingressi a b', 'controllo risultato = a*a*a + 3*b*b', 'intervallo 1 10',
-                        'costante 3', 'domande 0', 'cerca'])
+                        'costante 3', 'domande 0', 'polinomi no', 'cerca'])
         sol = self.tipo(ev, 'soluzione')[0]
         self.assertEqual(sol['stato'], 'superata')
         self.assertIn('(gradino(a) + gradino(b))', sol['origine'])
@@ -140,7 +140,7 @@ class TestDati(Base):
     def test_scomposizione_termine_misto(self):
         # 0.7.4: con 2 ingressi riconosce f = G(a) + H(b) + k*a*b (il gradino del tronco di cono)
         ev = self.run_(['compito tc ingressi D d', 'controllo risultato = 0.261799*(D*D + D*d + d*d)', 'intervallo 1 10',
-                        'costante 0.261799', 'domande 0', 'tempo 10', 'cerca'])
+                        'costante 0.261799', 'domande 0', 'tempo 10', 'polinomi no', 'cerca'])
         sol = self.tipo(ev, 'soluzione')
         self.assertTrue(sol and sol[0]['stato'] == 'superata', ev[-1])
         self.assertIn('(gradino(D) + gradino(d) + 0.261799*D*d)', sol[0]['origine'])
@@ -253,6 +253,93 @@ class TestDati(Base):
         sol = self.tipo(ev, 'soluzione')[0]
         self.assertIn('double area(double base, double altezza)', sol['C'])
         self.assertIn('def area(base, altezza):', sol['Python'])
+
+
+class TestPolinomi(Base):
+    """0.7.8: polinomi, rapporti di polinomi e loro radici ricavati dai punti (polinomi.py)."""
+
+    def test_polinomio_con_controllo(self):
+        ev = self.run_(['compito cava ingressi D d', 'controllo risultato = 0.523599*(D*D*D - d*d*d)', 'intervallo 1 10',
+                        'costante 0.523599', 'domande 0', 'tempo domanda 1', 'cerca'])
+        sol = self.tipo(ev, 'soluzione')[0]
+        self.assertEqual((sol['formula'], sol['stato']), ('((((D * D) * D) - ((d * d) * d)) * 0.523599)', 'superata'))
+        self.assertTrue(sol['origine'].startswith('polinomi: polinomio di grado 3, 2 termini'), sol['origine'])
+        self.assertFalse(any(e['tipo'] == 'ok' and e['messaggio'].startswith('scomposizione') for e in ev))
+
+    def test_costante_divisa_riconosciuta(self):
+        # pi data come 3.14159 e un coefficiente pi/3 che non c'è fra le costanti: si riconosce e si scrive diviso 3
+        ev = self.run_(['compito q ingressi a b', 'controllo risultato = 3.14159*a*b*b/3', 'intervallo 1 10',
+                        'costante 3.14159', 'domande 0', 'tempo domanda 1', 'cerca'])
+        sol = self.tipo(ev, 'soluzione')[0]
+        self.assertEqual((sol['formula'], sol['stato']), ('((((a * b) * b) * 3.14159) / 3.0)', 'superata'))
+        self.assertIn('costanti: 3.14159 (data)', sol['origine'])
+
+    def test_rapporto_solo_con_operazioni_estese(self):
+        righe = ['compito par ingressi a b', 'controllo risultato = a*b/(a+b)', 'intervallo 1 10', 'domande 0',
+                 'tempo domanda 1', 'tempo 1']
+        ev = self.run_(righe + ['cerca'])
+        self.assertTrue(any(e['tipo'] == 'ok' and e['messaggio'].startswith('polinomi: nessuna famiglia') for e in ev))
+        ev = self.run_(righe + ['operazioni estese', 'cerca'])
+        sol = self.tipo(ev, 'soluzione')[0]
+        self.assertEqual((sol['formula'], sol['stato']), ('((a * b) / (a + b))', 'superata'))
+        self.assertTrue(sol['origine'].startswith('polinomi: rapporto di polinomi'), sol['origine'])
+
+    def test_fuori_famiglia_non_tocca_nulla(self):
+        ev = self.run_(['compito s ingressi a', 'controllo risultato = sin(a) + a', 'intervallo 1 10', 'domande 0',
+                        'tempo domanda 1', 'tempo 3', 'cerca'])
+        self.assertTrue(any(e['tipo'] == 'ok' and e['messaggio'].startswith('polinomi: nessuna famiglia') for e in ev))
+        sol = self.tipo(ev, 'soluzione')
+        self.assertTrue(not sol or not sol[0]['origine'].startswith('polinomi'))
+
+    def test_senza_controllo_dopo_la_ricerca(self):
+        f = lambda a, b: 1.3 * a * b * b + a * a + 0.5
+        punti = [(1.5, 2.), (3., 1.2), (2.2, 4.1), (5., 5.), (6.3, 1.1), (7.7, 3.3), (8.1, 9.2), (2.4, 7.5),
+                 (9.9, 2.6), (4.4, 6.6), (1.1, 8.8), (3.7, 3.9), (5.5, 7.2), (6.6, 4.2)]
+        righe = ['compito sc ingressi a b', 'costante 1.3'] + ['esempio %r %r -> %r' % (a, b, f(a, b)) for a, b in punti]
+        ev = self.run_(righe + ['verifica 2 3 -> %r' % f(2, 3), 'prova 4 5 -> %r' % f(4, 5), 'domande 0', 'tempo 1',
+                                'cerca'])
+        sol = self.tipo(ev, 'soluzione')[0]
+        self.assertEqual((sol['formula'], sol['stato']), ('(((((a * b) * b) * 1.3) + (a * a)) + 0.5)', 'superata'))
+        self.assertTrue(sol['origine'].startswith('polinomi:'), sol['origine'])
+        # una verifica che non torna: il polinomio non si consegna
+        ev = self.run_(righe + ['verifica 2 3 -> 1', 'domande 0', 'tempo 1', 'cerca'])
+        self.assertTrue(any(e['tipo'] == 'ok' and 'non sulla verifica' in e['messaggio'] for e in ev))
+        self.assertFalse(any(e.get('origine', '').startswith('polinomi') for e in self.tipo(ev, 'soluzione')))
+
+    def test_pochi_esempi_niente_polinomi(self):
+        # 5 esempi non bastano per un polinomio di grado 2 in 2 ingressi (6 incognite + 3): resta la ricerca
+        ev = self.run_(['compito m ingressi a b'] + ['esempio %d %d -> %d' % (a, b, 2 * a * b) for a, b in
+                                                    [(1, 2), (3, 4), (2, 2), (5, 1), (4, 3)]] + ['domande 0', 'cerca'])
+        self.assertEqual(self.tipo(ev, 'soluzione')[0]['origine'], 'ricerca')
+
+    def test_comando_polinomi(self):
+        ev = self.run_(['compito c ingressi a b', 'polinomi no'])
+        self.assertEqual(ev[-1]['messaggio'], 'polinomi: no')
+        self.assertFalse(self.s.compito.polinomi)
+        self.assertEqual(self.run_(['polinomi forse'])[0]['tipo'], 'errore')
+        ev = self.run_(['controllo risultato = a*a + b', 'intervallo 1 10', 'domande 0', 'tempo 2', 'cerca'])
+        self.assertFalse(any(e['tipo'] == 'ok' and e['messaggio'].startswith('polinomi') for e in ev))
+
+    def test_riconoscimento_delle_costanti(self):
+        import math, polinomi
+        from fractions import Fraction
+        B = polinomi.basi([3.14159, 3.])
+        self.assertEqual([b[1] for b in B], [[], ['3.14159'], ['3.141592653589793'], ['3.14159', '3.14159'],
+                                             ['3.141592653589793', '3.141592653589793']])
+        self.assertEqual(polinomi.riconosci(3.14159 / 3, B)[:1], (Fraction(1, 3),))
+        self.assertEqual(polinomi.riconosci(3.14159 / 3, B)[1][1], ['3.14159'])
+        self.assertEqual(polinomi.riconosci(math.pi / 3, B)[1][1], ['3.141592653589793'])
+        self.assertEqual(polinomi.riconosci(-2.5, B), (Fraction(-5, 2), B[0]))
+        self.assertIsNone(polinomi.riconosci(1.2345678, B))
+
+    def test_famiglie_e_incognite(self):
+        import polinomi
+        self.assertEqual(polinomi.incognite(2, 3, 0), 10)
+        self.assertEqual(polinomi.incognite(3, 3, 2), 29)
+        f = polinomi.famiglie(2, False)
+        self.assertEqual(f, [(1, d, 0) for d in range(5)])
+        self.assertTrue(all(polinomi.incognite(4, dp, dq) <= polinomi.MAX_INCOGNITE
+                            for _, dp, dq in polinomi.famiglie(4, True)))
 
 
 class TestMemoria(Base):
@@ -753,7 +840,7 @@ class TestScuola(Base):
             self.assertEqual(self.s.compito.diario['classifica'], [])
             self.run_(['compito ipotenusa ingressi p q', 'controllo risultato^2 = p^2 + q^2', 'controllo risultato >= 0',
                        'intervallo 0 10', 'operazioni estese', 'memoria base', 'usa automatico', 'domande 0',
-                       'tempo domanda 1', 'cerca'])
+                       'tempo domanda 1', 'polinomi no', 'cerca'])
             self.assertEqual(len(chiamate), 1)
             self.assertEqual(self.s.compito.pezzi_scelti, ['somma_quadrati'])
             self.assertEqual([f['pezzi'] for f in self.s.compito.diario['fasi']], [[], ['somma_quadrati']])
@@ -764,13 +851,13 @@ class TestScuola(Base):
         # il pezzo usato dentro se stesso si trova con la classifica e si prova da solo, anche con un altro pezzo in memoria
         self.somma_quadrati()
         self.run_(['compito par ingressi a b', 'controllo risultato = a*b/(a+b)', 'intervallo 1 10',
-                   'operazioni estese', 'domande 0', 'tempo domanda 1', 'cerca', 'conferma'])
+                   'operazioni estese', 'domande 0', 'tempo domanda 1', 'polinomi no', 'cerca', 'conferma'])
         import motore
         motore.FASE_PEZZO_ESATTO = True
         self.addCleanup(setattr, motore, 'FASE_PEZZO_ESATTO', False)
         ev = self.run_(['compito tre ingressi a b c', 'controllo risultato = (a*b/(a+b))*c/((a*b/(a+b))+c)',
                         'intervallo 1 10', 'operazioni estese', 'usa automatico', 'domande 0', 'tempo domanda 1',
-                        'tempo 6', 'cerca'])
+                        'tempo 6', 'polinomi no', 'cerca'])
         sol = self.tipo(ev, 'soluzione')[0]
         self.assertEqual((sol['formula'], sol['stato']), ('par(par(a, b), c)', 'superata'))
         fasi = self.s.compito.diario['fasi']
@@ -781,7 +868,7 @@ class TestScuola(Base):
         self.somma_quadrati()
         ev = self.run_(['compito ipotenusa ingressi p q', 'controllo risultato^2 = p^2 + q^2',
                         'controllo risultato >= 0', 'intervallo 0 10', 'operazioni estese', 'memoria base',
-                        'usa automatico', 'domande 0', 'tempo domanda 1', 'cerca'])
+                        'usa automatico', 'domande 0', 'tempo domanda 1', 'polinomi no', 'cerca'])
         sol = self.tipo(ev, 'soluzione')[0]
         self.assertEqual((sol['formula'], sol['stato']), ('sqrt(somma_quadrati(p, q))', 'superata'))
         self.assertIn('somma_quadrati', sol['origine'])
@@ -853,7 +940,7 @@ class TestParallelo(Base):
     def ipotenusa(self):
         return self.run_(['compito ipotenusa ingressi p q', 'controllo risultato^2 = p^2 + q^2',
                           'controllo risultato >= 0', 'intervallo 0 10', 'operazioni estese', 'memoria base',
-                          'usa automatico', 'domande 0', 'tempo domanda 1', 'cerca'])
+                          'usa automatico', 'domande 0', 'tempo domanda 1', 'polinomi no', 'cerca'])
 
     def test_comando_processi(self):
         self.assertIn('1 (in sequenza)', self.run_(['processi'])[0]['messaggio'])

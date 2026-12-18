@@ -1,4 +1,4 @@
-# Linguaggio Skynet (versione 0.7.7)
+# Linguaggio Skynet (versione 0.7.8)
 
 Un comando per riga. Il testo dopo `#` è un commento. I numeri usano il punto decimale; i valori sono separati da spazi.
 
@@ -44,6 +44,7 @@ Nelle espressioni sono ammessi: numeri con il punto, `+ - * /`, potenza `^` (o `
 Cosa succede con `cerca` quando ci sono controlli:
 1. Gli esempi, le verifiche e le prove scritti a mano vengono controllati: se uno non rispetta la regola, Skynet dà errore e lo indica.
 2. Skynet risolve numericamente l'equazione in punti semplici e casuali dell'intervallo, e tiene solo i punti con una soluzione unica fra -1000000 e 1000000. Ne ricava 6 esempi e 20 punti di verifica. Se i punti utili sono meno di 6, si ferma e spiega perché, per esempio suggerendo una condizione quando l'equazione ha più soluzioni.
+2 bis. **Polinomi** (dalla 0.7.8, `polinomi sì`, predefinito): prima di tutto il resto Skynet prova se il risultato è un polinomio degli ingressi (fino al grado 4), oppure, con `operazioni estese`, un rapporto di polinomi o la radice di uno dei due. Usa gli esempi più altri punti calcolati dal controllo e ricava i coefficienti con i minimi quadrati; vale solo se torna esatto su tutti i punti. Poi riconosce i coefficienti come frazioni semplici di 1, di una costante data o di pi greco (o del loro quadrato): così con la sola costante 3.14159 trova anche 3.14159/3. Prima di consegnarla fa la stessa controprova del punto 5; se non torna passa al punto 3. Mostra `polinomi: formula (famiglia, termini, punti, costanti riconosciute)`, origine `polinomi: ...`. Costa centesimi di secondo. Se l'utente ha chiesto dei pezzi per nome (`usa NOME`) i polinomi si provano solo dopo la ricerca, se questa fallisce. Vedi «Polinomi dagli esempi» sotto.
 3. **Scomposizione a gradini** (dalla 0.7.3, `scomponi sì`, predefinita): prima della ricerca Skynet prova a spezzare il compito usando i valori del controllo. Riconosce: risultato proporzionale o inversamente proporzionale a un ingresso (la divisione solo con `operazioni estese`), risultato più o meno un ingresso, somma di due parti con ingressi separati; con 2 ingressi anche il termine misto (parte(a) + parte(b) + k*a*b, dalla 0.7.4); poi ripete sulle parti. Le parti che non si spezzano più («gradini») le cerca come compiti normali, con esempi e verifiche calcolati dal controllo e lo stesso tempo diviso fra i gradini. Mostra `scomposizione: ...` e `gradino N (ingressi): formula`; la formula ricomposta passa dai punti 4 e 5 come ogni altra (origine `scomposizione a gradini: ...`). Se non trova una forma, o se un gradino non si risolve, fa la ricerca normale del punto 3 bis con tutto il suo tempo (quindi il tempo totale può arrivare quasi al doppio). Senza controllo con equazione non fa nulla.
    **Soglie (dalla 0.7.5).** Prima delle altre forme Skynet cerca una soglia su un solo ingresso: scorre quell'ingresso e cerca un gomito o un salto che cade allo stesso valore qualunque siano gli altri ingressi. Se la trova, i due lati diventano due parti separate (ognuna si spezza ancora, quindi anche più tratti); trovati i rami, fissa la soglia esatta, la arrotonda al decimale più corto che torna e decide da che parte sta il punto della soglia (`<` o `<=`). La formula è scritta come `(x < s) ? A : B`. Mostra `scomposizione con le soglie: se(x < s, ..., ...)`. Prima di usare le soglie prova per 2 s la ricerca sul compito intero senza soglie, perché formule corte come `fabs(x)` sono a tratti ma si scrivono meglio così (una formula trovata così può essere giusta solo nell'intervallo: per esempio `fmax(75, fabs(2*(peso + 15)) - 15)` per `se(peso > 30, 2*peso + 15, 75)` con pesi da 1 a 60). **Soglie fra due ingressi (dalla 0.7.6):** se il salto si sposta insieme a un altro ingresso, la soglia è `a < b + c` (per esempio `se(p > q + 2, ...)` dà `((q + 2) < p) ? ... : ...`); le parti ai due lati non si spezzano in forme che separano `a` da `b`. Per le soglie dagli esempi, senza controllo, vedi «Soglie dagli esempi» sotto.
 3 bis. Cerca la formula come sempre, con correzione sui punti di verifica.
@@ -51,6 +52,17 @@ Cosa succede con `cerca` quando ci sono controlli:
 5. Prova la formula su 2000 punti casuali dell'intervallo usando solo i controlli (controprova). Se fallisce, aggiunge fino a 4 punti falliti agli esempi e riparte, al massimo 3 volte; poi la soluzione risulta `respinta controllo`. Dove la formula non dà un numero (per esempio la radice di un negativo) il punto conta come errore solo se l'equazione lì ha una soluzione; altrimenti è contato fra i punti senza soluzione.
 
 Le risposte alle domande vengono controllate anch'esse: una risposta contraria ai controlli viene rifiutata.
+
+## Polinomi dagli esempi (dalla 0.7.8)
+
+Un meccanismo generale per una classe intera di formule, invece di una forma per volta: polinomi negli ingressi fino al grado 4 (volumi, aree, masse, momenti, energie), e con `operazioni estese` anche rapporti di polinomi (con denominatore fino al grado 2: resistenze in parallelo, tempi, la cinghia) e radici di questi (diagonali, ipotenuse). Le famiglie si provano dalla più piccola; per ognuna i coefficienti vengono dai minimi quadrati e la famiglia vale solo se torna esatta su tutti i punti, con almeno 3 punti in più delle incognite e una soluzione unica. I termini trascurabili si tolgono e il conto si rifà su quelli rimasti.
+
+I coefficienti si riconoscono come frazioni semplici (denominatore fino a 24) di 1, di una costante data, di pi greco, o del loro quadrato; i fattori comuni si raccolgono, per esempio `(((h * h) * ((3.0 * r) - h)) * 3.14159) / 3.0`. Un coefficiente non riconosciuto resta un decimale (il più corto che torna) e l'origine lo dice. La divisione per un numero intero si usa sempre (è un coefficiente); la divisione per gli ingressi e la radice solo con `operazioni estese`.
+
+- Con un controllo: prima delle altre strade (dopo il riuso della memoria), con punti calcolati dal controllo; la formula passa la controprova prima di essere proposta.
+- Senza controllo: solo se la ricerca normale fallisce, e solo con gli esempi (la verifica resta fuori, come controllo indipendente: se la formula non torna sulla verifica non viene proposta). Servono abbastanza esempi: per esempio 9 per un polinomio di grado 2 in 2 ingressi, 13 per il grado 3.
+- Non copre funzioni trigonometriche, esponenziali, logaritmi, formule a tratti, gradi più alti: per queste restano le strade di prima.
+- `polinomi no` lo spegne per il compito. Una formula trovata così non usa i pezzi della memoria (è scritta con gli ingressi).
 
 ## Soglie dagli esempi (dalla 0.7.6)
 
@@ -114,6 +126,7 @@ cerca
 | `tempo domanda S` | 5 | Secondi CPU per cercare una formula alternativa (da 0.1 a 600). |
 | `processi N` | 4 (1 se il PC ha meno di 5 processori logici) | Processi per la ricerca di `usa automatico` (da 1 a 8; 1 = in sequenza). Vale per la sessione, non per il compito. `processi` da solo mostra il valore. Vedi «Su più processori». |
 | `scomponi sì` / `scomponi no` | sì | Scomposizione a gradini prima della ricerca, solo con un controllo con equazione (vedi «Controlli», punto 3). Vale per il compito. |
+| `polinomi sì` / `polinomi no` | sì | Polinomi e rapporti di polinomi ricavati dai punti (vedi «Polinomi dagli esempi»). Vale per il compito. |
 | `domande N` | 3 | Numero massimo di domande all'utente per compito (0 = nessuna). |
 | `memoria mista` | sì | Moduli di base GENESI + moduli appresi + riuso delle formule confermate. |
 | `memoria base` | | Solo i 12 moduli di GENESI 1.9 (equivale alla memoria "mista" di GENESI). |

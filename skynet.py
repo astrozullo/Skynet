@@ -18,10 +18,11 @@ from parallelo import correggi_scuola_parallelo, processi_predefiniti, chiudi as
 from verifica import nome_valido, rinomina, sorgenti, controlla, gcc, chiamati
 from controllo import Controllo, Proprieta, ErroreControllo, RISULTATO
 import scomposizione
+import polinomi
 from motore import sostituisci
 from time import perf_counter
 
-VERSIONE = '0.7.7'
+VERSIONE = '0.7.8'
 MAX_INGRESSI = 4      # dalla 0.7.1 (prima 3); il motore non ha un limite proprio, il tetto vero sono le 7 mosse
 QUI = Path(__file__).resolve().parent
 SEZIONI = ('esempio', 'verifica', 'prova')
@@ -90,6 +91,7 @@ class Compito:
         self.pezzi_scelti = []   # pezzi scelti da Skynet nell'ultima ricerca (solo con scuola)
         self.processi_usati = 1  # processi usati dall'ultima ricerca (1 = in sequenza; con più processi cpu è tempo reale)
         self.scomponi = True     # dalla 0.7.3: con un controllo, prima prova a spezzare il compito in gradini (scomponi no per toglierla)
+        self.polinomi = True     # dalla 0.7.8: polinomi e rapporti di polinomi ricavati dai punti (polinomi no per toglierli)
         self.azzera()
 
     def azzera(self):
@@ -101,6 +103,7 @@ class Compito:
         self.scelti_prima = []    # pezzi scelti da Skynet che avevano funzionato (da riprovare per primi)
         self.diario = None        # ultima ricerca con pezzi automatici: fasi tentate e classifica dei pezzi
         self.scomposto = False    # scomposizione già tentata in questo cerca (si tenta una volta sola)
+        self.polinomiato = False  # polinomi già tentati in questo cerca (dalla 0.7.8, una volta sola)
         self.cpu = 0.
         self.ricomincia()
 
@@ -300,6 +303,16 @@ class Sessione:
         c.azzera()
         return [dict(tipo='ok', messaggio='scomposizione a gradini: %s' % (
             'sì (solo con un controllo con equazione; se non riesce, ricerca normale)' if c.scomponi else 'no'))]
+
+    def c_polinomi(self, arg):
+        c = self.serve_compito()
+        if len(arg) != 1 or arg[0].lower() not in ('sì', 'si', 'no'):
+            raise Errore('formato atteso: polinomi sì | no')
+        c.polinomi = arg[0].lower() != 'no'
+        c.azzera()
+        return [dict(tipo='ok', messaggio='polinomi: %s' % (
+            'sì (con un controllo prima delle altre strade; senza, se la ricerca normale fallisce)' if c.polinomi
+            else 'no'))]
 
     def c_costante(self, arg):
         c = self.serve_compito()
@@ -550,6 +563,13 @@ class Sessione:
                 out.append(dict(tipo='tentativo', numero=1, esempi=len(y), formula=c.formula_vista(c.formula),
                                 errori=0 if len(w) else None, aggiunti=[], origine=c.origine))
                 return out + self.chiedi_o_concludi(c)
+        if c.polinomi and not c.polinomiato and c.controlli and c.proprieta.equazioni and not c.pezzi:
+            # Dalla 0.7.8: con un controllo, prima i polinomi (millisecondi; esatti o niente, poi controprova interna).
+            # Se l'utente ha chiesto dei pezzi per nome (usa NOME) vuole la formula con quei pezzi: polinomi solo dopo.
+            c.polinomiato = True
+            out += self.prova_polinomi(c, X, y, V, w)
+            if c.formula is not None:
+                return out + self.chiedi_o_concludi(c)
         if c.scomponi and not c.scomposto and c.controlli and c.proprieta.equazioni:
             c.scomposto = True
             out += self.prova_scomposizione(c)
@@ -582,6 +602,16 @@ class Sessione:
                             errori=p.get('errori'), origine='ricerca',
                             aggiunti=[dict(ingresso=c.punto(a['x']), atteso=a['atteso'], ottenuto=a['ottenuto'])
                                       for a in p['aggiunti']]))
+        if 'albero' not in r and c.polinomi and not c.polinomiato:
+            # Dalla 0.7.8: senza controllo (o con pezzi chiesti per nome), se la ricerca normale fallisce, i polinomi
+            # (senza controllo sui soli esempi: la verifica resta fuori)
+            c.polinomiato = True
+            c.cpu += r['cpu']
+            r['cpu'] = 0.
+            altro = self.prova_polinomi(c, X, y, V, w)
+            if c.formula is not None:
+                return out + altro + self.chiedi_o_concludi(c)
+            out += altro
         if 'albero' not in r and c.scomponi and not c.scomposto and not c.controlli and len(y) >= 2 * TRATTI_ESEMPI:
             # Dalla 0.7.6: senza controllo, se la ricerca normale fallisce prova una soglia ricavata dagli esempi.
             c.scomposto = True
@@ -609,6 +639,53 @@ class Sessione:
             comp = semplifica(g.nominato(path))
             c.composta = comp if chiamati(comp) else None
         return out + self.chiedi_o_concludi(c)
+
+    # ---------------------------------------------------------------- polinomi (0.7.8)
+    def prova_polinomi(self, c, X, y, V, w):
+        """Polinomi, rapporti di polinomi e loro radici ricavati dai punti (vedi polinomi.py). Con un controllo i punti
+        sono gli esempi più altri calcolati dal controllo, e la formula deve passare la controprova (gli stessi punti di
+        quella finale); senza controllo solo gli esempi, e la formula deve tornare anche sulla verifica.
+        Se riesce imposta c.formula; altrimenti la lascia a None e si passa alle strade di prima."""
+        t0 = perf_counter()
+        altri = None
+        if c.controlli and c.proprieta.equazioni:
+            prop, (lo, hi), rng = c.proprieta, c.intervallo, np.random.default_rng(78)
+
+            def altri(k):
+                P, v = [], []
+                for _ in range(3 * k):
+                    if len(v) >= k:
+                        break
+                    p = tuple(float(a) + 0. for a in rng.uniform(lo, hi, c.n))
+                    s, _ = prop.soluzione(p)
+                    if s is not None:
+                        P.append(p)
+                        v.append(s)
+                return np.array(P, dtype=float).reshape(-1, c.n).T, np.array(v, dtype=float)
+        r = polinomi.trova(X, y, c.costanti, c.esteso, altri, valuta=lambda f, Z: valori(f, Z, c.n))
+        c.cpu += perf_counter() - t0
+        if 'albero' not in r:
+            return [dict(tipo='ok', messaggio='polinomi: nessuna famiglia torna esatta (%d provate, %d punti, %.2f s)'
+                         % (r['provate'], r['punti'], perf_counter() - t0))]
+        f = semplifica(r['albero'])
+        vista = c.formula_vista(f)
+        if len(w) and not uguali(valori(f, V, c.n), w).all():
+            return [dict(tipo='ok', messaggio='polinomi: %s torna sugli esempi ma non sulla verifica, si passa '
+                                              'alle altre strade' % vista)]
+        c.formula = f
+        if c.controlli:
+            t1 = perf_counter()
+            falliti, _, _ = self.controprova(c)
+            c.cpu += perf_counter() - t1
+            if falliti.any():
+                c.formula = None
+                return [dict(tipo='ok', messaggio='polinomi: %s torna sui punti ma non nella controprova (%d punti '
+                                                  'su %d), si passa alle altre strade'
+                             % (vista, int(falliti.sum()), CONTROPROVA))]
+        c.composta, c.pezzi_scelti = None, []
+        c.origine = 'polinomi: ' + r['descrizione']
+        return [dict(tipo='ok', messaggio='polinomi: %s (%s; %.2f s)' % (vista, r['descrizione'],
+                                                                          perf_counter() - t0))]
 
     # ---------------------------------------------------------------- scomposizione a gradini (0.7.3)
     def prova_scomposizione(self, c):
@@ -736,6 +813,7 @@ class Sessione:
                     s = Compito('lato_%s' % lato, list(c.nomi))
                     s.costanti, s.esteso, s.modo, s.pezzi = list(c.costanti), c.esteso, c.modo, list(c.pezzi)
                     s.scuola, s.scuola_diretta, s.domande, s.scomponi = c.scuola, c.scuola_diretta, 0, False
+                    s.polinomi = False        # dalla 0.7.8: i lati restano come nella 0.7.6 (pochi esempi)
                     s.tempo = max((c.tempo - (perf_counter() - t0)) / max(ricerche, 1), .1)
                     ricerche -= 1
                     for q in idx:
