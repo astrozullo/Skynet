@@ -735,7 +735,7 @@ class Sessione:
         except libreria_assiomi.ErroreAssiomi as e:
             return [dict(tipo='ok', messaggio='assiomi: non entra (%s)' % e)]
         return [dict(tipo='ok', messaggio='assiomi: %s entra come %s (%s)' % (nome, v['stato'],
-                'prova esatta superata' if v['stato'] == 'certa' else 'prova esatta impossibile: serve l\'ok dell'utente'))]
+                'prova esatta superata' if v['stato'] == 'certa' else 'prova esatta impossibile: serve l\'ok dell\'utente'))]
 
     # ---------------------------------------------------------------- polinomi (0.7.8)
     def prova_polinomi(self, c, X, y, V, w):
