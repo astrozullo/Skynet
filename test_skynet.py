@@ -954,5 +954,192 @@ class TestSemplifica(unittest.TestCase):
             self.assertEqual(codice(semplifica(t)), atteso)
 
 
+class TestStudente(unittest.TestCase):
+    """Dalla 0.7.7: regolazioni e studente. Tutto in cartelle temporanee: non tocca regolazioni_skynet.json,
+    l'archivio vero, il diario vero né la memoria."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.d = Path(self.dir.name)
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def avvia(self, codice, reg=None):
+        import subprocess, sys
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1')
+        env['SKYNET_REGOLAZIONI'] = str(self.d / 'nessuna.json')
+        if reg is not None:
+            (self.d / 'reg.json').write_text(json.dumps(reg), encoding='utf-8')
+            env['SKYNET_REGOLAZIONI'] = str(self.d / 'reg.json')
+        prog = self.d / 'prog.py'
+        prog.write_text(codice, encoding='utf-8')
+        p = subprocess.run([sys.executable, str(prog)], cwd=QUI, env=env, capture_output=True, text=True,
+                           timeout=120)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return json.loads(p.stdout.strip().splitlines()[-1])
+
+    def test_predefiniti_uguali_al_codice(self):
+        import regolazioni
+        v = self.avvia('import sys, json\nsys.path.insert(0, %r)\nimport skynet, motore, scomposizione, parallelo\n'
+                       'm = dict(skynet=skynet, motore=motore, scomposizione=scomposizione, parallelo=parallelo)\n'
+                       'import regolazioni\nprint(json.dumps({"%%s.%%s" %% k: getattr(m[k[0]], k[1]) '
+                       'for k in regolazioni.PREDEFINITI}))\n' % str(QUI))
+        for (m, n), atteso in regolazioni.PREDEFINITI.items():
+            got = v['%s.%s' % (m, n)]
+            self.assertEqual(tuple(got) if isinstance(got, list) else got, atteso, (m, n))
+
+    def test_regolazioni_arrivano_ai_processi_di_lavoro(self):
+        codice = ('import sys, json\nsys.path.insert(0, %r)\nimport multiprocessing as mp\n'
+                  'def leggi(q):\n    import motore, parallelo\n    q.put([motore.MOSSE, list(parallelo.RICETTA)])\n'
+                  'if __name__ == "__main__":\n    ctx = mp.get_context("spawn")\n    q = ctx.Queue()\n'
+                  '    p = ctx.Process(target=leggi, args=(q,))\n    p.start()\n    v = q.get(timeout=60)\n'
+                  '    p.join()\n    print(json.dumps(v))\n' % str(QUI))
+        self.assertEqual(self.avvia(codice, {'motore': {'MOSSE': 8}, 'parallelo': {'RICETTA': [2, 4, 0]}}),
+                         [8, [2, 4, 0]])
+
+    def test_file_non_ammesso_ignorato(self):
+        import regolazioni
+        self.assertTrue(regolazioni.controlla({'motore': {'MOSSE': 20}}))
+        self.assertTrue(regolazioni.controlla({'motore': {'NUOVA': 1}}))
+        self.assertTrue(regolazioni.controlla({'motore': {'QUOTA_SENZA_PEZZI': .5, 'QUOTA_TRE_PEZZI': .55}}))
+        self.assertTrue(regolazioni.controlla({'parallelo': {'RICETTA': [0, 0, 0]}}))
+        self.assertFalse(regolazioni.controlla({'motore': {'MOSSE': 10}, 'parallelo': {'RICETTA': [3, 6, 0]}}))
+        p = self.d / 'guasto.json'
+        p.write_text(json.dumps({'motore': {'MOSSE': 20, 'QUOTA_SENZA_PEZZI': .3}}), encoding='utf-8')
+        dati, problema = regolazioni.leggi(p)
+        self.assertEqual(dati, {})
+        self.assertIn('MOSSE', problema)
+        v = self.avvia('import sys, json\nsys.path.insert(0, %r)\nimport motore\nprint(json.dumps(motore.MOSSE))\n'
+                       % str(QUI), {'motore': {'MOSSE': 20}})
+        self.assertEqual(v, 9)
+
+    def test_vicini_un_cambio_dentro_i_limiti(self):
+        import regolazioni, studente
+        vic = studente.vicini({})
+        self.assertGreater(len(vic), 15)
+        for testo, c in vic:
+            self.assertFalse(regolazioni.controlla(c), testo)
+            cambiate = [(m, n) for m in c for n in c[m]]
+            self.assertEqual(len(cambiate), 1, testo)
+        # dal limite non si esce: MOSSE 11 propone solo 10
+        self.assertFalse([t for t, c in studente.vicini({'motore': {'MOSSE': 11}}) if 'MOSSE 11 -> 12' in t])
+        self.assertTrue([t for t, c in studente.vicini({'motore': {'MOSSE': 11}}) if 'MOSSE 11 -> 10' in t])
+
+    @staticmethod
+    def prova(**tempi):
+        """Una prova finta: compito -> tempo (None = non superato)."""
+        return {c: dict(superato=t is not None, tempo=t if t is not None else 60., formula=None, motivo=None)
+                for c, t in tempi.items()}
+
+    def test_giudizio(self):
+        import studente
+        rif = [self.prova(a=1., b=2., c=None)] * 3
+        self.assertFalse(studente.giudizio(rif, [self.prova(a=1., b=None, c=None)] * 3)['passa'])
+        self.assertTrue(studente.giudizio(rif, [self.prova(a=1., b=2., c=3.)] * 3)['passa'])
+        self.assertTrue(studente.giudizio(rif, [self.prova(a=.8, b=1.6, c=None)] * 3)['passa'])
+        self.assertFalse(studente.giudizio(rif, [self.prova(a=.9, b=1.8, c=None)] * 3)['passa'])
+        # più veloce in due prove su tre: non basta
+        self.assertFalse(studente.giudizio(rif, [self.prova(a=.8, b=1.6, c=None)] * 2
+                                           + [self.prova(a=1., b=2., c=None)])['passa'])
+        # guadagna un compito ma il tempo totale cresce oltre il 20%
+        lenta = [self.prova(a=40., b=40., c=3.)] * 3
+        self.assertFalse(studente.giudizio(rif, lenta)['passa'])
+        # un compito superato solo in 2 prove su 3 non conta come guadagnato
+        self.assertFalse(studente.giudizio(rif, [self.prova(a=1., b=2., c=3.)] * 2
+                                           + [self.prova(a=1., b=2., c=None)])['passa'])
+
+    def test_adotta_tiene_le_ultime_5(self):
+        import studente
+        f, a = self.d / 'regolazioni_skynet.json', self.d / 'archivio'
+        for m in (7, 8, 10, 11, 10, 8, 7):
+            studente.adotta({'motore': {'MOSSE': m}}, f, a)
+        self.assertEqual(len(studente.archiviate(a)), 5)
+        self.assertEqual(studente.attiva(f), {'motore': {'MOSSE': 7}})
+        self.assertEqual(json.loads(studente.archiviate(a)[-1].read_text(encoding='utf-8')),
+                         {'motore': {'MOSSE': 8}})
+        nome = studente.ripristina(f, a, self.d / 'scartate')
+        self.assertEqual(studente.attiva(f), {'motore': {'MOSSE': 8}})
+        self.assertEqual(len(studente.archiviate(a)), 4)
+        self.assertNotIn(nome, [p.name for p in studente.archiviate(a)])
+
+    def studente_finto(self, esito):
+        """Uno studente con misure finte: esito(reg) -> prova. Niente sottoprocessi."""
+        import studente
+
+        class Finte(studente.Misure):
+            def __init__(s):
+                s.codice = 'finto'
+
+            def prova(s, files, reg, i):
+                return esito(reg)
+
+        st = studente.Studente(banco=['finto.sky'], file=self.d / 'reg.json', archivio=self.d / 'archivio',
+                               lavoro=self.d / 'lavoro', test=False, scrivi=lambda s: None)
+        st.misure = Finte()
+        return st
+
+    def test_giro_adotta_solo_se_migliore(self):
+        import studente
+        # solo MOSSE 10 guadagna un compito; tutte le altre candidate sono uguali
+        st = self.studente_finto(lambda reg: self.prova(
+            a=1., b=2. if reg.get('motore', {}).get('MOSSE') == 10 else None))
+        voci = st.studia(30)
+        adottate = [v for v in voci if v['esito'] == 'adottata']
+        self.assertEqual(len(adottate), 1)
+        self.assertEqual(adottate[0]['cambio'], 'motore.MOSSE 9 -> 10')
+        self.assertEqual(studente.attiva(st.file), {'motore': {'MOSSE': 10}})
+        self.assertEqual(len(studente.archiviate(st.archivio)), 1)
+        self.assertEqual(voci[-1]['esito'], 'nessuna candidata nuova')       # provate tutte: si ferma
+        self.assertTrue(all(v['esito'] == 'respinta' for v in voci[:-1] if v is not adottate[0]),
+                        [v['esito'] for v in voci])
+        # una candidata già provata non si ripropone con lo stesso codice
+        coppie = [(studente.chiave_reg(v['base']), studente.chiave_reg(v['candidata'])) for v in voci[:-1]]
+        self.assertEqual(len(coppie), len(set(coppie)))
+
+    def test_candidata_senza_guadagno_si_ferma_alla_prima_prova(self):
+        chiamate = []
+
+        def esito(reg):
+            chiamate.append(json.dumps(reg, sort_keys=True))
+            return self.prova(a=1., b=2.)
+        st = self.studente_finto(esito)
+        v = st.giro()
+        self.assertEqual(v['esito'], 'respinta')
+        self.assertEqual(v['giudizio']['prove_candidata'], 1)
+        self.assertEqual(chiamate.count(json.dumps(v['candidata'], sort_keys=True)), 1)
+        self.assertEqual(chiamate.count('{}'), 3)          # l'attiva si misura tutte e 3 le volte
+
+    def test_ritorno_indietro(self):
+        import studente
+        studente.adotta({'motore': {'MOSSE': 10}}, self.d / 'reg.json', self.d / 'archivio')
+        # ora (codice cambiato) l'attiva con MOSSE 10 perde un compito che la vecchia supera
+        st = self.studente_finto(lambda reg: self.prova(
+            a=1., b=None if reg.get('motore', {}).get('MOSSE') == 10 else 2.))
+        self.assertIsNotNone(st.ritorno())
+        self.assertEqual(studente.attiva(st.file), {})
+        self.assertEqual(studente.archiviate(st.archivio), [])
+
+    def test_serie_vera(self):
+        """Una serie piccola eseguita davvero con skynet.py e una regolazione: esiti letti dall'uscita JSON."""
+        import studente
+        sky = self.d / 'piccola.sky'
+        sky.write_text('\n'.join(['compito modulo ingressi x'] + ['esempio %d -> %d' % (v, abs(v))
+                                  for v in (-3, -1, 0, 2, 5)] + ['verifica -2 -> 2', 'prova -7 -> 7', 'prova 4 -> 4',
+                                  'domande 0', 'tempo 10', 'cerca']), encoding='utf-8')
+        mem = self.d / 'memoria.json'
+        r = studente.esegui_serie(sky, {'motore': {'MOSSE': 8}}, memoria=QUI / 'dati' / 'non_esiste.json'
+                                  if False else self._memoria_vuota(mem))
+        self.assertEqual(list(r), ['piccola:modulo'])
+        self.assertTrue(r['piccola:modulo']['superato'])
+        self.assertEqual(r['piccola:modulo']['formula'], 'fabs(x)')
+
+    def _memoria_vuota(self, p):
+        Memoria(p)
+        if not p.exists():
+            p.write_text(json.dumps({'versione': 1, 'soluzioni': []}), encoding='utf-8')
+        return p
+
+
 if __name__ == '__main__':
     unittest.main()

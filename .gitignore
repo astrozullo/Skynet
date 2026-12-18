@@ -4,6 +4,10 @@ memoria_skynet.json
 registro/
 .copie/
 pacchetto/
+# Studente (dalla 0.7.7): regolazioni attive, diario e misure restano sul PC
+regolazioni_skynet.json
+regolazioni_skynet.json.tmp
+.studente/
 _tmp*/
 # Impostazioni locali di Claude Code
 .claude/

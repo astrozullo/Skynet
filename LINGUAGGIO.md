@@ -1,4 +1,4 @@
-# Linguaggio Skynet (versione 0.7.6)
+# Linguaggio Skynet (versione 0.7.7)
 
 Un comando per riga. Il testo dopo `#` è un commento. I numeri usano il punto decimale; i valori sono separati da spazi.
 
@@ -131,10 +131,22 @@ cerca
 | `conferma [NOME]` | Salva in memoria l'ultima soluzione (non se è respinta). |
 | `dimentica NOME` | Toglie una soluzione dalla memoria. |
 | `mostra compito` / `mostra memoria` / `mostra moduli` | Elenchi. |
+| `studia [N]` | Dalla 0.7.7: lo studente fa N giri (default 1, al massimo 100). In ogni giro prova una regolazione nuova (un cambio solo), la misura sul banco e sulla riserva con una copia della memoria e la tiene solo se è migliore secondo `risultati/CRITERI_STUDENTE.md`; la vecchia va in archivio (le ultime 5). Un giro dura da qualche minuto a circa un'ora. Le regolazioni nuove valgono dal prossimo avvio. Vedi «Lo studente». |
+| `regolazioni` | Mostra le manopole regolate dallo studente in uso in questa sessione. |
 | `aiuto` | Questo testo. |
 | `esci` | Termina. |
 
 Ogni nuovo dato o impostazione annulla la soluzione e la domanda in corso: serve un nuovo `cerca`.
+
+## Lo studente (dalla 0.7.7)
+
+Lo studente cambia da solo alcune «manopole» di Skynet (quote di tempo della scuola, mosse, tetto dei completamenti, margini della classifica, parametri della soglia, ricetta della ricerca parallela), mai il codice. Le manopole stanno in `regolazioni_skynet.json`; se il file non c'è valgono i valori del codice; un file con valori fuori dai limiti viene ignorato tutto. Un giro (`studia`, oppure `py studente.py --giri N`):
+1. se c'è una regolazione archiviata, rimisura l'attiva contro l'ultima archiviata e, se l'attiva perde un compito, torna indietro;
+2. prende l'attiva con un solo cambio, mai provato con lo stesso codice;
+3. la prova 3 volte sul banco (`studente/banco.json`), ognuna con una copia nuova della memoria; si ferma appena perde un compito;
+4. la tiene solo se non perde compiti, guadagna un compito (superato in 3 prove su 3) o è almeno il 15% più veloce in ogni prova, e il tempo totale non cresce oltre il 20%; poi non deve perdere compiti sulla riserva (`studente/riserva.sky`) e deve passare tutti i test;
+5. se la tiene: la nuova diventa `regolazioni_skynet.json`, la vecchia va in `.copie\studente\` (si tengono le ultime 5).
+Il diario è in `.studente\diario.jsonl`; le misure in `.studente\misure\` (non si rimisura la stessa regolazione con lo stesso codice e la stessa memoria). Banco, riserva e criteri li cambia solo l'utente.
 
 ## Risposte di Skynet
 

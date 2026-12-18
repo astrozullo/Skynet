@@ -620,11 +620,14 @@ def sonde(n, escludi, massimo=4000, seme=0, limiti=None):
     return np.array(out, dtype=float).T.reshape(n, -1)
 
 
-def cerca(g, X, y, rete, budget=STATI, limite=COMPLETAMENTI, scadenza=None, f=None, P=None, stato=Stato):
+def cerca(g, X, y, rete, budget=STATI, limite=None, scadenza=None, f=None, P=None, stato=Stato):
     """Copia generica di nucleo14.cerca14 (stesso ordine di esplorazione e stessi tagli).
-    Senza f accetta la prima formula che spiega gli esempi, come cerca14.
+    Senza f accetta la prima formula che spiega gli esempi, come cerca14. limite=None: COMPLETAMENTI (letto qui, così
+    vale la regolazione dello studente, dalla 0.7.7).
     Con f e P accetta solo una formula che spiega gli esempi e differisce da f su un punto di P:
     restituisce anche 'punto', l'indice del punto più semplice dove differiscono."""
+    if limite is None:
+        limite = COMPLETAMENTI
     st = stato(g, X, y)
     st.v['?'] = st.probe
     if f is not None:
@@ -717,7 +720,7 @@ def cerca(g, X, y, rete, budget=STATI, limite=COMPLETAMENTI, scadenza=None, f=No
     return info(stop='coda vuota' if not Q else 'limite')
 
 
-def cerca_diversa(g, X, y, rete, f, P, secondi=5., budget=STATI, limite=COMPLETAMENTI):
+def cerca_diversa(g, X, y, rete, f, P, secondi=5., budget=STATI, limite=None):
     """Seconda formula coerente con gli esempi ma diversa da f su almeno un punto di P."""
     stato = StatoEsteso if serve_stato_esteso(g) else Stato
     with np.errstate(all='ignore'):
@@ -758,3 +761,7 @@ def semplifica(t):
     if k == '*' and a[0] == '1.0':
         return a[1]
     return (k, *a)
+
+
+import regolazioni     # dalla 0.7.7: manopole regolate dallo studente (regolazioni_skynet.json), dopo tutte le costanti
+regolazioni.applica('motore', globals())

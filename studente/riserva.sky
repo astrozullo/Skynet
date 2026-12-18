@@ -1,0 +1,144 @@
+# Riserva dello studente (Skynet 0.7.7). Scritta da Claude il 18/12/2026 PRIMA di scrivere lo studente e mai eseguita
+# durante lo sviluppo: serve solo al giudizio finale di una candidata (risultati\CRITERI_STUDENTE.md).
+# Lo studente non può modificarla. Da rinnovare dopo 20 usi. Si esegue sempre su una copia della memoria. Nessuna conferma.
+
+# richiesta: Area di una corona circolare dai due diametri.
+compito area_corona ingressi D d
+controllo risultato = 0.785398*(D*D - d*d)
+intervallo 1 20
+costante 0.785398
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Tempo di passata: lunghezza diviso avanzamento per giri.
+compito tempo_passata_r ingressi L f n
+controllo risultato = L/(f*n)
+intervallo 1 10
+operazioni estese
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Massa di un cilindro pieno da diametro, altezza e densità.
+compito massa_cilindro ingressi D h rho
+controllo risultato = 0.785398*D*D*h*rho
+intervallo 1 10
+costante 0.785398
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Costo di una lavorazione: tariffa per ore più attrezzaggio.
+compito costo_lavorazione ingressi tariffa ore attrezzaggio
+controllo risultato = tariffa*ore + attrezzaggio
+intervallo 0 100
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Straordinario: oltre 8 ore le ore in più si pagano una volta e mezza.
+compito straordinario ingressi ore t
+controllo risultato = se(ore > 8, 8*t + 1.5*t*(ore - 8), ore*t)
+intervallo 0 16
+costante 8 1.5
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Sconto quantità: da 50 pezzi in su il 10% di sconto.
+compito sconto_quantita ingressi q p
+controllo risultato = se(q >= 50, 0.9*q*p, q*p)
+intervallo 1 100
+costante 0.9
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Penale: 50 per ogni giorno di ritardo sulla consegna prevista, niente se in anticipo.
+compito penale ingressi consegna prevista
+controllo risultato = se(consegna > prevista, 50*(consegna - prevista), 0)
+intervallo 0 30
+costante 50
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Volume di un tubo da diametro esterno, interno e lunghezza.
+compito volume_tubo_r ingressi D d L
+controllo risultato = 0.785398*(D*D - d*d)*L
+intervallo 1 20
+costante 0.785398
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Potenza dalla coppia e dai giri al minuto.
+compito potenza_coppia ingressi M n
+controllo risultato = 0.10472*M*n
+intervallo 1 100
+costante 0.10472
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Allungamento di una barra: forza per lunghezza diviso modulo per area.
+compito allungamento ingressi F L E A
+controllo risultato = F*L/(E*A)
+intervallo 1 10
+operazioni estese
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Retta dagli esempi: il doppio più 5.
+compito doppio_piu_cinque ingressi x
+esempio 0 -> 5
+esempio 1 -> 7
+esempio 2 -> 9
+esempio 5 -> 15
+esempio 10 -> 25
+verifica 3 -> 11
+verifica 7 -> 19
+prova -4 -> -3
+prova 20 -> 45
+prova 0.5 -> 6
+usa automatico
+domande 0
+tempo 60
+cerca
+
+# richiesta: Tariffa a scaglioni dagli esempi: fino a 20 unità 2 ciascuna, oltre 3 ciascuna meno 20.
+compito tariffa_scaglioni ingressi k
+costante 20
+esempio 0 -> 0
+esempio 5 -> 10
+esempio 10 -> 20
+esempio 15 -> 30
+esempio 20 -> 40
+esempio 25 -> 55
+esempio 30 -> 70
+esempio 35 -> 85
+esempio 40 -> 100
+verifica 8 -> 16
+verifica 18 -> 36
+verifica 28 -> 64
+verifica 38 -> 94
+prova 3 -> 6
+prova 12 -> 24
+prova 22 -> 46
+prova 33 -> 79
+usa automatico
+domande 0
+tempo 60
+cerca

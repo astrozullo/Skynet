@@ -1,0 +1,11 @@
+{
+ "nota": "Banco e riserva dello studente: li cambia solo Andrea (risultati/CRITERI_STUDENTE.md). Percorsi relativi alla cartella di Skynet.",
+ "banco": [
+  "registro/2026-12-17_1700_scomposizione_074.sky",
+  "registro/2026-12-17_1800_condizioni_075.sky",
+  "registro/2026-12-17_1830_condizioni_nuovi_075.sky",
+  "registro/2026-12-18_0915_soglie_fra_ingressi_076.sky",
+  "registro/2026-12-18_0915_soglie_esempi_076.sky"
+ ],
+ "riserva": "studente/riserva.sky"
+}

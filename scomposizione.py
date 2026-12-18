@@ -29,6 +29,9 @@ GRIGLIA = 121           # punti lungo un ingresso per cercare una soglia (dalla 
 BASI = 2               # punti di base degli altri ingressi
 PICCO = 50.            # un gomito o salto: differenza terza almeno PICCO volte quelle vicine
 
+import regolazioni     # dalla 0.7.7: manopole regolate dallo studente (regolazioni_skynet.json)
+regolazioni.applica('scomposizione', globals())
+
 
 class Funzione:
     """Una funzione di alcuni ingressi (indici 0..n-1 del compito), calcolata dal controllo. f(dict indice->valore).
@@ -72,13 +75,15 @@ def _vicini(a, b):
     return a is not None and b is not None and abs(a - b) <= TOLL * (1. + abs(b))
 
 
-def _punti(ingressi, rng, limiti, k=PROVE, dominio=None):
+def _punti(ingressi, rng, limiti, k=None, dominio=None):
+    k = PROVE if k is None else k          # letto qui: vale la regolazione dello studente (0.7.7)
     dominio = dominio or {}
     return [{a: float(rng.uniform(*dominio.get(a, limiti))) for a in ingressi} for _ in range(k)]
 
 
-def _campioni(F, rng, limiti, k=PROVE):
+def _campioni(F, rng, limiti, k=None):
     """Punti casuali dove F è definita per dominio e vincoli (dalla 0.7.6). Senza vincoli come _punti."""
+    k = PROVE if k is None else k
     if not F.vincoli:
         return _punti(F.ingressi, rng, limiti, k, F.dominio)
     out = []

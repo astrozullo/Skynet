@@ -40,6 +40,12 @@ MARGINE = 3.             # secondi oltre il tempo: dopo si chiude comunque (un p
 GIROVAGHI = 0
 GIROVAGHI_TOP = 10
 PASSO_GIROVAGO = 1.
+# Dalla 0.7.7: pezzi più promettenti dati ai processi dopo il primo (che cerca senza pezzi). (3, 6, 2) è la scelta
+# della 0.7.0; lo studente può cambiarla (regolazioni_skynet.json). 0 = quel processo non parte.
+RICETTA = (3, 6, 2)
+
+import regolazioni
+regolazioni.applica('parallelo', globals())
 
 
 def processi_predefiniti():
@@ -220,7 +226,7 @@ def _parallela(x, y, v, w, lib, rete, secondi, costanti, limite, esteso, pezzi, 
         scelti = ordinati[:posti]
         insiemi = []
         pref = [e for e in ordinati if e['nome'] in preferiti][:posti]
-        for ins in ([pref] if pref else []) + [scelti[:3], scelti, scelti[:2]]:
+        for ins in ([pref] if pref else []) + [scelti[:k] for k in RICETTA]:
             nomi = [e['nome'] for e in ins]
             if ins and all(nomi != [e['nome'] for e in i] for i in insiemi):
                 insiemi.append(ins)

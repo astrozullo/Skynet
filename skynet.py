@@ -21,7 +21,7 @@ import scomposizione
 from motore import sostituisci
 from time import perf_counter
 
-VERSIONE = '0.7.6'
+VERSIONE = '0.7.7'
 MAX_INGRESSI = 4      # dalla 0.7.1 (prima 3); il motore non ha un limite proprio, il tetto vero sono le 7 mosse
 QUI = Path(__file__).resolve().parent
 SEZIONI = ('esempio', 'verifica', 'prova')
@@ -35,6 +35,9 @@ MAX_GIRI = 3           # ripartenze dopo una controprova fallita
 CONTROPROVA = 2000     # punti casuali della controprova
 MIN_GENERATI = 6       # sotto questa soglia il controllo non basta a generare esempi
 MAX_NONFINITI = CONTROPROVA  # punti con risultato non numerico: si controllano tutti, uno per uno
+
+import regolazioni     # dalla 0.7.7: manopole regolate dallo studente (regolazioni_skynet.json)
+regolazioni.applica('skynet', globals())
 
 
 class Errore(Exception):
@@ -265,6 +268,29 @@ class Sessione:
         self.processi = int(n)
         return [dict(tipo='ok', messaggio='processi per la ricerca di usa automatico: %d%s' % (
             self.processi, ' (in sequenza)' if self.processi == 1 else ' (in parallelo: il tempo è tempo reale)'))]
+
+    def c_studia(self, arg):
+        """Dalla 0.7.7: lo studente prova N regolazioni nuove (una per giro) e tiene quella migliore (studente.py)."""
+        giri = intero(arg[0], 1, 100, 'giri') if arg else 1
+        import studente
+        righe = []
+        voci = studente.Studente(scrivi=righe.append).studia(giri)
+        for v in voci:
+            if v.get('cambio'):
+                righe.append('giro: %s -> %s' % (v['cambio'], v['esito']))
+        righe.append('regolazioni attive: %s' % (json.dumps(studente.attiva(), sort_keys=True) if studente.attiva()
+                                                  else 'quelle del codice'))
+        righe.append('le regolazioni nuove valgono dal prossimo avvio di Skynet')
+        return [dict(tipo='elenco', titolo='studente (%d giri)' % len(voci), righe=righe)]
+
+    def c_regolazioni(self, arg):
+        """Dalla 0.7.7: mostra le manopole regolate dallo studente in uso in questa sessione."""
+        att = regolazioni.attive()
+        righe = ['%s.%s = %s' % (m, n, v) for m in sorted(att) for n, v in sorted(att[m].items())]
+        if regolazioni.problema():
+            righe.append('file ignorato: %s' % regolazioni.problema())
+        return [dict(tipo='elenco', titolo='regolazioni (%s)' % regolazioni.percorso().name,
+                     righe=righe or ['nessuna: valgono i valori del codice'])]
 
     def c_scomponi(self, arg):
         c = self.serve_compito()
