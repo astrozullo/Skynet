@@ -1658,6 +1658,141 @@
    },
    "data": "2026-12-18T12:00:00",
    "unita_costanti": {}
+  },
+  {
+   "nome": "volume_calotta",
+   "arita": 2,
+   "albero": [
+    "/",
+    [
+     "*",
+     [
+      "*",
+      [
+       "*",
+       "x1",
+       "x1"
+      ],
+      [
+       "-",
+       [
+        "*",
+        "3.0",
+        "x0"
+       ],
+       "x1"
+      ]
+     ],
+     "3.14159"
+    ],
+    "3.0"
+   ],
+   "formula": "((((x1 * x1) * ((3.0 * x0) - x1)) * 3.14159) / 3.0)",
+   "riferimento": "3.14159*h*h*(3*r - h)/3",
+   "ingressi": [
+    "r",
+    "h"
+   ],
+   "unita_ingressi": null,
+   "unita_risultato": null,
+   "campo": [
+    [
+     1.0,
+     10.0
+    ],
+    [
+     1.0,
+     10.0
+    ]
+   ],
+   "fonte": "trovata da Skynet con il controllo: risultato = 3.14159*h*h*(3*r - h)/3",
+   "origine": "skynet",
+   "stato": "certa",
+   "verifica": {
+    "esatta": true,
+    "punti_esatti": 24,
+    "punti_campo": 404,
+    "compiti_di_prova": "nessuna coincidenza"
+   },
+   "data": "2026-12-18T13:27:11"
+  },
+  {
+   "nome": "volume_segmento_sferico",
+   "arita": 3,
+   "albero": [
+    "/",
+    [
+     "*",
+     [
+      "*",
+      "x2",
+      [
+       "+",
+       [
+        "+",
+        [
+         "*",
+         "3.0",
+         [
+          "*",
+          "x0",
+          "x0"
+         ]
+        ],
+        [
+         "*",
+         "3.0",
+         [
+          "*",
+          "x1",
+          "x1"
+         ]
+        ]
+       ],
+       [
+        "*",
+        "x2",
+        "x2"
+       ]
+      ]
+     ],
+     "3.14159"
+    ],
+    "6.0"
+   ],
+   "formula": "(((x2 * (((3.0 * (x0 * x0)) + (3.0 * (x1 * x1))) + (x2 * x2))) * 3.14159) / 6.0)",
+   "riferimento": "3.14159*h*(3*a*a + 3*b*b + h*h)/6",
+   "ingressi": [
+    "a",
+    "b",
+    "h"
+   ],
+   "unita_ingressi": null,
+   "unita_risultato": null,
+   "campo": [
+    [
+     1.0,
+     10.0
+    ],
+    [
+     1.0,
+     10.0
+    ],
+    [
+     1.0,
+     10.0
+    ]
+   ],
+   "fonte": "trovata da Skynet con il controllo: risultato = 3.14159*h*(3*a*a + 3*b*b + h*h)/6",
+   "origine": "skynet",
+   "stato": "certa",
+   "verifica": {
+    "esatta": true,
+    "punti_esatti": 24,
+    "punti_campo": 405,
+    "compiti_di_prova": "nessuna coincidenza"
+   },
+   "data": "2026-12-18T13:27:16"
   }
  ]
 }
