@@ -1,0 +1,1663 @@
+{
+ "versione": 1,
+ "costanti": [
+  {
+   "nome": "pi",
+   "valore": 3.141592653589793,
+   "fonte": "definizione matematica"
+  },
+  {
+   "nome": "g",
+   "valore": 9.80665,
+   "fonte": "gravità standard, valore convenzionale esatto (CGPM 1901)"
+  },
+  {
+   "nome": "e",
+   "valore": 2.718281828459045,
+   "fonte": "definizione matematica"
+  },
+  {
+   "nome": "zero_assoluto_celsius",
+   "valore": -273.15,
+   "fonte": "definizione SI"
+  }
+ ],
+ "voci": [
+  {
+   "nome": "area_cerchio",
+   "arita": 1,
+   "albero": [
+    "*",
+    [
+     "*",
+     "3.141592653589793",
+     "x0"
+    ],
+    "x0"
+   ],
+   "formula": "((3.141592653589793 * x0) * x0)",
+   "riferimento": "pi*r^2",
+   "ingressi": [
+    "r"
+   ],
+   "unita_ingressi": [
+    "m"
+   ],
+   "unita_risultato": "m^2",
+   "campo": [
+    [
+     0.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di geometria (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      1.0
+     ],
+     3.14159265359
+    ],
+    [
+     [
+      2.0
+     ],
+     12.5663706144
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "area_cerchio_diametro",
+   "arita": 1,
+   "albero": [
+    "*",
+    [
+     "*",
+     "x0",
+     "x0"
+    ],
+    [
+     "/",
+     "3.141592653589793",
+     "4.0"
+    ]
+   ],
+   "formula": "((x0 * x0) * (3.141592653589793 / 4.0))",
+   "riferimento": "pi*D^2/4",
+   "ingressi": [
+    "D"
+   ],
+   "unita_ingressi": [
+    "m"
+   ],
+   "unita_risultato": "m^2",
+   "campo": [
+    [
+     0.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di geometria (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      2.0
+     ],
+     3.14159265359
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "circonferenza",
+   "arita": 1,
+   "albero": [
+    "*",
+    [
+     "+",
+     "3.141592653589793",
+     "3.141592653589793"
+    ],
+    "x0"
+   ],
+   "formula": "((3.141592653589793 + 3.141592653589793) * x0)",
+   "riferimento": "2*pi*r",
+   "ingressi": [
+    "r"
+   ],
+   "unita_ingressi": [
+    "m"
+   ],
+   "unita_risultato": "m",
+   "campo": [
+    [
+     0.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di geometria (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      1.0
+     ],
+     6.28318530718
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "area_rettangolo",
+   "arita": 2,
+   "albero": [
+    "*",
+    "x0",
+    "x1"
+   ],
+   "formula": "(x0 * x1)",
+   "riferimento": "b*a",
+   "ingressi": [
+    "a",
+    "b"
+   ],
+   "unita_ingressi": [
+    "m",
+    "m"
+   ],
+   "unita_risultato": "m^2",
+   "campo": [
+    [
+     0.0,
+     1000.0
+    ],
+    [
+     0.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di geometria (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      3.0,
+      4.0
+     ],
+     12.0
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "area_triangolo",
+   "arita": 2,
+   "albero": [
+    "*",
+    [
+     "*",
+     "x0",
+     "x1"
+    ],
+    "0.5"
+   ],
+   "formula": "((x0 * x1) * 0.5)",
+   "riferimento": "b*h/2",
+   "ingressi": [
+    "b",
+    "h"
+   ],
+   "unita_ingressi": [
+    "m",
+    "m"
+   ],
+   "unita_risultato": "m^2",
+   "campo": [
+    [
+     0.0,
+     1000.0
+    ],
+    [
+     0.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di geometria (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      3.0,
+      4.0
+     ],
+     6.0
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "area_trapezio",
+   "arita": 3,
+   "albero": [
+    "/",
+    [
+     "*",
+     [
+      "+",
+      "x0",
+      "x1"
+     ],
+     "x2"
+    ],
+    "2.0"
+   ],
+   "formula": "(((x0 + x1) * x2) / 2.0)",
+   "riferimento": "B*h/2 + b*h/2",
+   "ingressi": [
+    "B",
+    "b",
+    "h"
+   ],
+   "unita_ingressi": [
+    "m",
+    "m",
+    "m"
+   ],
+   "unita_risultato": "m^2",
+   "campo": [
+    [
+     0.0,
+     1000.0
+    ],
+    [
+     0.0,
+     1000.0
+    ],
+    [
+     0.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di geometria (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      4.0,
+      2.0,
+      3.0
+     ],
+     9.0
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "ipotenusa",
+   "arita": 2,
+   "albero": [
+    "sqrt",
+    [
+     "+",
+     [
+      "*",
+      "x0",
+      "x0"
+     ],
+     [
+      "*",
+      "x1",
+      "x1"
+     ]
+    ]
+   ],
+   "formula": "sqrt(((x0 * x0) + (x1 * x1)))",
+   "riferimento": "(a^2 + b^2)^0.5",
+   "ingressi": [
+    "a",
+    "b"
+   ],
+   "unita_ingressi": [
+    "m",
+    "m"
+   ],
+   "unita_risultato": "m",
+   "campo": [
+    [
+     0.0,
+     1000.0
+    ],
+    [
+     0.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di geometria (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      3.0,
+      4.0
+     ],
+     5.0
+    ],
+    [
+     [
+      5.0,
+      12.0
+     ],
+     13.0
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "distanza_punti",
+   "arita": 4,
+   "albero": [
+    "sqrt",
+    [
+     "+",
+     [
+      "*",
+      [
+       "-",
+       "x2",
+       "x0"
+      ],
+      [
+       "-",
+       "x2",
+       "x0"
+      ]
+     ],
+     [
+      "*",
+      [
+       "-",
+       "x3",
+       "x1"
+      ],
+      [
+       "-",
+       "x3",
+       "x1"
+      ]
+     ]
+    ]
+   ],
+   "formula": "sqrt((((x2 - x0) * (x2 - x0)) + ((x3 - x1) * (x3 - x1))))",
+   "riferimento": "((x1 - x2)^2 + (y1 - y2)^2)^0.5",
+   "ingressi": [
+    "x1",
+    "y1",
+    "x2",
+    "y2"
+   ],
+   "unita_ingressi": [
+    "m",
+    "m",
+    "m",
+    "m"
+   ],
+   "unita_risultato": "m",
+   "campo": [
+    [
+     -1000.0,
+     1000.0
+    ],
+    [
+     -1000.0,
+     1000.0
+    ],
+    [
+     -1000.0,
+     1000.0
+    ],
+    [
+     -1000.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di geometria (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      0.0,
+      0.0,
+      3.0,
+      4.0
+     ],
+     5.0
+    ],
+    [
+     [
+      1.0,
+      1.0,
+      4.0,
+      5.0
+     ],
+     5.0
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "volume_cilindro",
+   "arita": 2,
+   "albero": [
+    "*",
+    [
+     "*",
+     [
+      "*",
+      "3.141592653589793",
+      "x0"
+     ],
+     "x0"
+    ],
+    "x1"
+   ],
+   "formula": "(((3.141592653589793 * x0) * x0) * x1)",
+   "riferimento": "pi*r^2*h",
+   "ingressi": [
+    "r",
+    "h"
+   ],
+   "unita_ingressi": [
+    "m",
+    "m"
+   ],
+   "unita_risultato": "m^3",
+   "campo": [
+    [
+     0.0,
+     1000.0
+    ],
+    [
+     0.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di geometria (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      1.0,
+      1.0
+     ],
+     3.14159265359
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "volume_cono",
+   "arita": 2,
+   "albero": [
+    "/",
+    [
+     "*",
+     [
+      "*",
+      [
+       "*",
+       "3.141592653589793",
+       "x0"
+      ],
+      "x0"
+     ],
+     "x1"
+    ],
+    "3.0"
+   ],
+   "formula": "((((3.141592653589793 * x0) * x0) * x1) / 3.0)",
+   "riferimento": "pi*r^2*h/3",
+   "ingressi": [
+    "r",
+    "h"
+   ],
+   "unita_ingressi": [
+    "m",
+    "m"
+   ],
+   "unita_risultato": "m^3",
+   "campo": [
+    [
+     0.0,
+     1000.0
+    ],
+    [
+     0.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di geometria (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      1.0,
+      3.0
+     ],
+     3.14159265359
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "volume_sfera",
+   "arita": 1,
+   "albero": [
+    "/",
+    [
+     "*",
+     [
+      "*",
+      [
+       "*",
+       [
+        "*",
+        "4.0",
+        "3.141592653589793"
+       ],
+       "x0"
+      ],
+      "x0"
+     ],
+     "x0"
+    ],
+    "3.0"
+   ],
+   "formula": "(((((4.0 * 3.141592653589793) * x0) * x0) * x0) / 3.0)",
+   "riferimento": "4/3*pi*r^3",
+   "ingressi": [
+    "r"
+   ],
+   "unita_ingressi": [
+    "m"
+   ],
+   "unita_risultato": "m^3",
+   "campo": [
+    [
+     0.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di geometria (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      1.0
+     ],
+     4.18879020479
+    ],
+    [
+     [
+      3.0
+     ],
+     113.097335529
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "superficie_sfera",
+   "arita": 1,
+   "albero": [
+    "*",
+    [
+     "*",
+     "3.141592653589793",
+     "4.0"
+    ],
+    [
+     "*",
+     "x0",
+     "x0"
+    ]
+   ],
+   "formula": "((3.141592653589793 * 4.0) * (x0 * x0))",
+   "riferimento": "4*pi*r^2",
+   "ingressi": [
+    "r"
+   ],
+   "unita_ingressi": [
+    "m"
+   ],
+   "unita_risultato": "m^2",
+   "campo": [
+    [
+     0.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di geometria (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      1.0
+     ],
+     12.5663706144
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "superficie_cilindro",
+   "arita": 2,
+   "albero": [
+    "*",
+    [
+     "*",
+     [
+      "+",
+      "3.141592653589793",
+      "3.141592653589793"
+     ],
+     "x0"
+    ],
+    [
+     "+",
+     "x0",
+     "x1"
+    ]
+   ],
+   "formula": "(((3.141592653589793 + 3.141592653589793) * x0) * (x0 + x1))",
+   "riferimento": "2*pi*r^2 + 2*pi*r*h",
+   "ingressi": [
+    "r",
+    "h"
+   ],
+   "unita_ingressi": [
+    "m",
+    "m"
+   ],
+   "unita_risultato": "m^2",
+   "campo": [
+    [
+     0.0,
+     1000.0
+    ],
+    [
+     0.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di geometria (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      1.0,
+      1.0
+     ],
+     12.5663706144
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "volume_parallelepipedo",
+   "arita": 3,
+   "albero": [
+    "*",
+    [
+     "*",
+     "x0",
+     "x1"
+    ],
+    "x2"
+   ],
+   "formula": "((x0 * x1) * x2)",
+   "riferimento": "c*b*a",
+   "ingressi": [
+    "a",
+    "b",
+    "c"
+   ],
+   "unita_ingressi": [
+    "m",
+    "m",
+    "m"
+   ],
+   "unita_risultato": "m^3",
+   "campo": [
+    [
+     0.0,
+     1000.0
+    ],
+    [
+     0.0,
+     1000.0
+    ],
+    [
+     0.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di geometria (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      2.0,
+      3.0,
+      4.0
+     ],
+     24.0
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "volume_piramide",
+   "arita": 2,
+   "albero": [
+    "/",
+    [
+     "*",
+     "x0",
+     "x1"
+    ],
+    "3.0"
+   ],
+   "formula": "((x0 * x1) / 3.0)",
+   "riferimento": "A*h/3",
+   "ingressi": [
+    "A",
+    "h"
+   ],
+   "unita_ingressi": [
+    "m^2",
+    "m"
+   ],
+   "unita_risultato": "m^3",
+   "campo": [
+    [
+     0.0,
+     1000.0
+    ],
+    [
+     0.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di geometria (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      9.0,
+      3.0
+     ],
+     9.0
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "quadrato_binomio",
+   "arita": 2,
+   "albero": [
+    "*",
+    [
+     "+",
+     "x0",
+     "x1"
+    ],
+    [
+     "+",
+     "x0",
+     "x1"
+    ]
+   ],
+   "formula": "((x0 + x1) * (x0 + x1))",
+   "riferimento": "a^2 + 2*a*b + b^2",
+   "ingressi": [
+    "a",
+    "b"
+   ],
+   "unita_ingressi": [
+    "1",
+    "1"
+   ],
+   "unita_risultato": "1",
+   "campo": [
+    [
+     -1000.0,
+     1000.0
+    ],
+    [
+     -1000.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: identità algebrica",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      2.0,
+      3.0
+     ],
+     25.0
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "cubo_binomio",
+   "arita": 2,
+   "albero": [
+    "*",
+    [
+     "*",
+     [
+      "+",
+      "x0",
+      "x1"
+     ],
+     [
+      "+",
+      "x0",
+      "x1"
+     ]
+    ],
+    [
+     "+",
+     "x0",
+     "x1"
+    ]
+   ],
+   "formula": "(((x0 + x1) * (x0 + x1)) * (x0 + x1))",
+   "riferimento": "a^3 + 3*a^2*b + 3*a*b^2 + b^3",
+   "ingressi": [
+    "a",
+    "b"
+   ],
+   "unita_ingressi": [
+    "1",
+    "1"
+   ],
+   "unita_risultato": "1",
+   "campo": [
+    [
+     -100.0,
+     100.0
+    ],
+    [
+     -100.0,
+     100.0
+    ]
+   ],
+   "fonte": "fonte: identità algebrica",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      1.0,
+      2.0
+     ],
+     27.0
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "media",
+   "arita": 2,
+   "albero": [
+    "*",
+    [
+     "+",
+     "x0",
+     "x1"
+    ],
+    "0.5"
+   ],
+   "formula": "((x0 + x1) * 0.5)",
+   "riferimento": "a/2 + b/2",
+   "ingressi": [
+    "a",
+    "b"
+   ],
+   "unita_ingressi": [
+    "1",
+    "1"
+   ],
+   "unita_risultato": "1",
+   "campo": [
+    [
+     -1000.0,
+     1000.0
+    ],
+    [
+     -1000.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: identità algebrica",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      2.0,
+      6.0
+     ],
+     4.0
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "resistenze_parallelo",
+   "arita": 2,
+   "albero": [
+    "/",
+    [
+     "*",
+     "x0",
+     "x1"
+    ],
+    [
+     "+",
+     "x0",
+     "x1"
+    ]
+   ],
+   "formula": "((x0 * x1) / (x0 + x1))",
+   "riferimento": "1/(1/R1 + 1/R2)",
+   "ingressi": [
+    "R1",
+    "R2"
+   ],
+   "unita_ingressi": [
+    "ohm",
+    "ohm"
+   ],
+   "unita_risultato": "ohm",
+   "campo": [
+    [
+     0.001,
+     1000.0
+    ],
+    [
+     0.001,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di fisica (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      2.0,
+      2.0
+     ],
+     1.0
+    ],
+    [
+     [
+      3.0,
+      6.0
+     ],
+     2.0
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "energia_cinetica",
+   "arita": 2,
+   "albero": [
+    "*",
+    [
+     "*",
+     [
+      "*",
+      "x0",
+      "x1"
+     ],
+     "x1"
+    ],
+    "0.5"
+   ],
+   "formula": "(((x0 * x1) * x1) * 0.5)",
+   "riferimento": "m*v^2/2",
+   "ingressi": [
+    "m",
+    "v"
+   ],
+   "unita_ingressi": [
+    "kg",
+    "m/s"
+   ],
+   "unita_risultato": "J",
+   "campo": [
+    [
+     0.0,
+     1000.0
+    ],
+    [
+     -1000.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di fisica (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      2.0,
+      3.0
+     ],
+     9.0
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "energia_potenziale",
+   "arita": 2,
+   "albero": [
+    "*",
+    [
+     "*",
+     "x0",
+     "x1"
+    ],
+    "9.80665"
+   ],
+   "formula": "((x0 * x1) * 9.80665)",
+   "riferimento": "9.80665*m*h",
+   "ingressi": [
+    "m",
+    "h"
+   ],
+   "unita_ingressi": [
+    "kg",
+    "m"
+   ],
+   "unita_risultato": "J",
+   "campo": [
+    [
+     0.0,
+     1000.0
+    ],
+    [
+     -1000.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di fisica (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      1.0,
+      1.0
+     ],
+     9.80665
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {
+    "9.80665": "m/s^2"
+   }
+  },
+  {
+   "nome": "peso",
+   "arita": 1,
+   "albero": [
+    "*",
+    "9.80665",
+    "x0"
+   ],
+   "formula": "(9.80665 * x0)",
+   "riferimento": "m*9.80665",
+   "ingressi": [
+    "m"
+   ],
+   "unita_ingressi": [
+    "kg"
+   ],
+   "unita_risultato": "N",
+   "campo": [
+    [
+     0.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di fisica (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      10.0
+     ],
+     98.0665
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {
+    "9.80665": "m/s^2"
+   }
+  },
+  {
+   "nome": "momento_inerzia_cilindro",
+   "arita": 2,
+   "albero": [
+    "/",
+    [
+     "*",
+     [
+      "*",
+      "x0",
+      "x1"
+     ],
+     "x1"
+    ],
+    "2.0"
+   ],
+   "formula": "(((x0 * x1) * x1) / 2.0)",
+   "riferimento": "m*r^2*0.5",
+   "ingressi": [
+    "m",
+    "r"
+   ],
+   "unita_ingressi": [
+    "kg",
+    "m"
+   ],
+   "unita_risultato": "kg*m^2",
+   "campo": [
+    [
+     0.0,
+     1000.0
+    ],
+    [
+     0.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di fisica (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      2.0,
+      3.0
+     ],
+     9.0
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "velocita_angolare",
+   "arita": 1,
+   "albero": [
+    "/",
+    [
+     "*",
+     [
+      "+",
+      "3.141592653589793",
+      "3.141592653589793"
+     ],
+     "x0"
+    ],
+    "60.0"
+   ],
+   "formula": "(((3.141592653589793 + 3.141592653589793) * x0) / 60.0)",
+   "riferimento": "2*pi*n/60",
+   "ingressi": [
+    "n"
+   ],
+   "unita_ingressi": [
+    "giri/min"
+   ],
+   "unita_risultato": "1/s",
+   "campo": [
+    [
+     0.0,
+     100000.0
+    ]
+   ],
+   "fonte": "fonte: formulario di fisica (manuale tecnico)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      60.0
+     ],
+     6.28318530718
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "velocita_taglio",
+   "arita": 2,
+   "albero": [
+    "/",
+    [
+     "*",
+     [
+      "*",
+      "3.141592653589793",
+      "x0"
+     ],
+     "x1"
+    ],
+    "1000.0"
+   ],
+   "formula": "(((3.141592653589793 * x0) * x1) / 1000.0)",
+   "riferimento": "pi*D*n/1000",
+   "ingressi": [
+    "D",
+    "n"
+   ],
+   "unita_ingressi": [
+    "mm",
+    "giri/min"
+   ],
+   "unita_risultato": "m/min",
+   "campo": [
+    [
+     0.1,
+     1000.0
+    ],
+    [
+     0.0,
+     100000.0
+    ]
+   ],
+   "fonte": "fonte: manuale di officina (tornitura e fresatura)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      100.0,
+      1000.0
+     ],
+     314.159265359
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "giri_mandrino",
+   "arita": 2,
+   "albero": [
+    "/",
+    [
+     "*",
+     "1000.0",
+     "x0"
+    ],
+    [
+     "*",
+     "3.141592653589793",
+     "x1"
+    ]
+   ],
+   "formula": "((1000.0 * x0) / (3.141592653589793 * x1))",
+   "riferimento": "vc*1000/(pi*D)",
+   "ingressi": [
+    "vc",
+    "D"
+   ],
+   "unita_ingressi": [
+    "m/min",
+    "mm"
+   ],
+   "unita_risultato": "giri/min",
+   "campo": [
+    [
+     0.0,
+     10000.0
+    ],
+    [
+     0.1,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: manuale di officina (tornitura e fresatura)",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      314.159265359,
+      100.0
+     ],
+     1000.0
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "gradi_in_radianti",
+   "arita": 1,
+   "albero": [
+    "*",
+    "x0",
+    [
+     "/",
+     "3.141592653589793",
+     "180.0"
+    ]
+   ],
+   "formula": "(x0 * (3.141592653589793 / 180.0))",
+   "riferimento": "pi*a/180",
+   "ingressi": [
+    "a"
+   ],
+   "unita_ingressi": [
+    "gradi"
+   ],
+   "unita_risultato": "rad",
+   "campo": [
+    [
+     -100000.0,
+     100000.0
+    ]
+   ],
+   "fonte": "fonte: definizione delle unità SI",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      180.0
+     ],
+     3.14159265359
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "radianti_in_gradi",
+   "arita": 1,
+   "albero": [
+    "/",
+    [
+     "*",
+     "x0",
+     "180.0"
+    ],
+    "3.141592653589793"
+   ],
+   "formula": "((x0 * 180.0) / 3.141592653589793)",
+   "riferimento": "180*a/pi",
+   "ingressi": [
+    "a"
+   ],
+   "unita_ingressi": [
+    "rad"
+   ],
+   "unita_risultato": "gradi",
+   "campo": [
+    [
+     -1000.0,
+     1000.0
+    ]
+   ],
+   "fonte": "fonte: definizione delle unità SI",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      3.14159265359
+     ],
+     180.0
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  },
+  {
+   "nome": "celsius_in_kelvin",
+   "arita": 1,
+   "albero": [
+    "+",
+    "x0",
+    "273.15"
+   ],
+   "formula": "(x0 + 273.15)",
+   "riferimento": "t + 273.15",
+   "ingressi": [
+    "t"
+   ],
+   "unita_ingressi": [
+    "K"
+   ],
+   "unita_risultato": "K",
+   "campo": [
+    [
+     -273.15,
+     10000.0
+    ]
+   ],
+   "fonte": "fonte: definizione delle unità SI",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      0.0
+     ],
+     273.15
+    ],
+    [
+     [
+      100.0
+     ],
+     373.15
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {
+    "273.15": "K"
+   }
+  },
+  {
+   "nome": "celsius_in_fahrenheit",
+   "arita": 1,
+   "albero": [
+    "+",
+    [
+     "*",
+     "x0",
+     "1.8"
+    ],
+    "32.0"
+   ],
+   "formula": "((x0 * 1.8) + 32.0)",
+   "riferimento": "9/5*t + 32",
+   "ingressi": [
+    "t"
+   ],
+   "unita_ingressi": [
+    "1"
+   ],
+   "unita_risultato": "1",
+   "campo": [
+    [
+     -273.15,
+     10000.0
+    ]
+   ],
+   "fonte": "fonte: definizione delle unità SI",
+   "origine": "libreria",
+   "stato": "certa",
+   "valori_noti": [
+    [
+     [
+      100.0
+     ],
+     212.0
+    ],
+    [
+     [
+      -40.0
+     ],
+     -40.0
+    ]
+   ],
+   "verifica": {
+    "nota": "controllata con assiomi.py (verifica_tutto); approvata dall'utente il 18/12/2026 come libreria iniziale"
+   },
+   "data": "2026-12-18T12:00:00",
+   "unita_costanti": {}
+  }
+ ]
+}

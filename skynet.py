@@ -3,7 +3,8 @@
 Uso:
   python skynet.py                 dialogo interattivo (una riga per comando)
   python skynet.py comandi.sky     esegue un file di comandi
-Opzioni: --json (una risposta JSON per riga), --memoria FILE (default memoria_skynet.json qui accanto).
+Opzioni: --json (una risposta JSON per riga), --memoria FILE (default memoria_skynet.json qui accanto),
+--assiomi FILE (default assiomi_skynet.json qui accanto), --senza-assiomi.
 """
 import os
 os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
@@ -19,10 +20,11 @@ from verifica import nome_valido, rinomina, sorgenti, controlla, gcc, chiamati
 from controllo import Controllo, Proprieta, ErroreControllo, RISULTATO
 import scomposizione
 import polinomi
+import assiomi as libreria_assiomi
 from motore import sostituisci
 from time import perf_counter
 
-VERSIONE = '0.7.8'
+VERSIONE = '0.7.9'
 MAX_INGRESSI = 4      # dalla 0.7.1 (prima 3); il motore non ha un limite proprio, il tetto vero sono le 7 mosse
 QUI = Path(__file__).resolve().parent
 SEZIONI = ('esempio', 'verifica', 'prova')
@@ -92,6 +94,7 @@ class Compito:
         self.processi_usati = 1  # processi usati dall'ultima ricerca (1 = in sequenza; con più processi cpu è tempo reale)
         self.scomponi = True     # dalla 0.7.3: con un controllo, prima prova a spezzare il compito in gradini (scomponi no per toglierla)
         self.polinomi = True     # dalla 0.7.8: polinomi e rapporti di polinomi ricavati dai punti (polinomi no per toglierli)
+        self.assiomi = True      # dalla 0.7.9: riconoscimento diretto e pezzi dalla libreria degli assiomi (assiomi no)
         self.azzera()
 
     def azzera(self):
@@ -171,9 +174,14 @@ class Compito:
 
 
 class Sessione:
-    def __init__(self, memoria, rete):
+    def __init__(self, memoria, rete, assiomi=None, scrivi_assiomi=False):
         self.memoria = memoria
         self.rete = rete
+        # Dalla 0.7.9: la libreria delle cose certe (assiomi.py). None = spenta per tutta la sessione.
+        # Si scrive (promozione alla conferma) solo se scrivi_assiomi: memoria vera o --assiomi dato a mano,
+        # così le prove su una copia della memoria non toccano la libreria vera.
+        self.assiomi = assiomi
+        self.scrivi_assiomi = scrivi_assiomi
         self.compito = None
         self.processi = processi_predefiniti()      # processi per la ricerca di usa automatico (1 = in sequenza); vedi parallelo.py
 
@@ -314,6 +322,17 @@ class Sessione:
             'sì (con un controllo prima delle altre strade; senza, se la ricerca normale fallisce)' if c.polinomi
             else 'no'))]
 
+    def c_assiomi(self, arg):
+        c = self.serve_compito()
+        if len(arg) != 1 or arg[0].lower() not in ('sì', 'si', 'no'):
+            raise Errore('formato atteso: assiomi sì | no')
+        c.assiomi = arg[0].lower() != 'no'
+        c.azzera()
+        if self.assiomi is None:
+            return [dict(tipo='ok', messaggio='assiomi: spenti per tutta la sessione (--senza-assiomi)')]
+        return [dict(tipo='ok', messaggio='assiomi: %s' % (
+            'sì (%d voci certe: riconoscimento diretto e pezzi)' % len(self.assiomi.certe()) if c.assiomi else 'no'))]
+
     def c_costante(self, arg):
         c = self.serve_compito()
         if not arg:
@@ -384,11 +403,18 @@ class Sessione:
         c.azzera()
         return [dict(tipo='ok', messaggio='intervallo degli ingressi generati: da %s a %s' % (fmt(a), fmt(b)))]
 
+    def voce_pezzo(self, nome):
+        """Formula usabile come pezzo: prima la memoria, poi (dalla 0.7.9) gli assiomi certi."""
+        v = next((s for s in self.memoria.soluzioni if s['nome'] == nome), None)
+        if v is None and self.assiomi is not None:
+            v = next((a for a in self.assiomi.certe() if a['nome'] == nome), None)
+        return v
+
     def pezzi_di(self, c):
         """(nome, arità, albero) per la grammatica e dict completi per il codice."""
         voci = []
         for nome in c.usati:
-            v = next((s for s in self.memoria.soluzioni if s['nome'] == nome), None)
+            v = self.voce_pezzo(nome)
             if v is None:
                 raise Errore('il pezzo %s non è più in memoria: usa nessuno, poi usa i pezzi esistenti' % nome)
             voci.append(v)
@@ -426,9 +452,10 @@ class Sessione:
             raise Errore('formato atteso: usa NOME [NOME ...]  oppure  usa automatico [diretto]  oppure  usa nessuno')
         nuovi = []
         for nome in arg:
-            v = next((s for s in self.memoria.soluzioni if s['nome'] == nome), None)
+            v = self.voce_pezzo(nome)
             if v is None:
-                raise Errore('nessuna formula in memoria con nome %s (vedi mostra memoria)' % nome)
+                raise Errore('nessuna formula in memoria o fra gli assiomi con nome %s (vedi mostra memoria, '
+                             'mostra assiomi)' % nome)
             if nome == c.nome or nome in c.nomi:
                 raise Errore('il pezzo %s ha lo stesso nome del compito o di un ingresso' % nome)
             if nome not in c.pezzi and nome not in nuovi:
@@ -439,7 +466,7 @@ class Sessione:
         c.azzera()
         descr = []
         for nome in c.pezzi:
-            v = next(s for s in self.memoria.soluzioni if s['nome'] == nome)
+            v = self.voce_pezzo(nome)
             descr.append('%s(%s) = %s' % (nome, ', '.join(v['ingressi']), scrivi(rinomina(v['albero'], v['ingressi']))))
         return [dict(tipo='ok', messaggio='pezzi in uso: ' + '; '.join(descr))]
 
@@ -506,7 +533,7 @@ class Sessione:
         nuovi = [m for m in self.memoria.appresi() if m['formula'] not in prima]
         return [dict(tipo='memoria', azione='salvata', nome=nome, sostituita=sost,
                      formula=c.formula_vista(c.composta or c.formula), soluzioni=len(self.memoria.soluzioni),
-                     nuovi_moduli=[m['formula'] for m in nuovi])]
+                     nuovi_moduli=[m['formula'] for m in nuovi])] + self.promuovi_assioma(c, nome)
 
     def c_dimentica(self, arg):
         if len(arg) != 1:
@@ -522,6 +549,13 @@ class Sessione:
                          righe=['%s (%d ingressi): %s | %s' % (s['nome'], s['arita'],
                                 scrivi(rinomina(s.get('composta') or s['albero'], s['ingressi'])), s['data'])
                                 for s in self.memoria.soluzioni] or ['(vuota)'])]
+        if cosa == 'assiomi':
+            if self.assiomi is None:
+                return [dict(tipo='elenco', titolo='assiomi', righe=['(spenti per questa sessione)'])]
+            return [dict(tipo='elenco', titolo='assiomi (cose certe)',
+                         righe=['%s (%s) %s: %s | %s' % (v['nome'], ', '.join(v['ingressi']), v['stato'],
+                                scrivi(rinomina(v['albero'], v['ingressi'])), v.get('fonte', ''))
+                                for v in self.assiomi.voci] or ['(vuota)'])]
         if cosa == 'moduli':
             righe = ['base: ' + scrivi(t) for t in self.memoria.base_unari + self.memoria.base_multi]
             righe += ['appreso: %s (in %d soluzioni)' % (m['formula'], m['fonti']) for m in self.memoria.appresi()]
@@ -549,7 +583,7 @@ class Sessione:
             if c.attesa:
                 righe.append('domanda in sospeso su %s' % c.punto(c.attesa['punto']))
             return [dict(tipo='elenco', titolo='compito', righe=righe)]
-        raise Errore('formato atteso: mostra compito | memoria | moduli')
+        raise Errore('formato atteso: mostra compito | memoria | moduli | assiomi')
 
     # ---------------------------------------------------------------- ricerca e dialogo
     def risolvi(self, c):
@@ -562,6 +596,10 @@ class Sessione:
                 c.formula, c.origine = semplifica(s['albero']), 'memoria: ' + s['nome']
                 out.append(dict(tipo='tentativo', numero=1, esempi=len(y), formula=c.formula_vista(c.formula),
                                 errori=0 if len(w) else None, aggiunti=[], origine=c.origine))
+                return out + self.chiedi_o_concludi(c)
+        if c.assiomi and self.assiomi is not None and not c.pezzi:
+            out += self.prova_assiomi(c, X, y, V, w)
+            if c.formula is not None:
                 return out + self.chiedi_o_concludi(c)
         if c.polinomi and not c.polinomiato and c.controlli and c.proprieta.equazioni and not c.pezzi:
             # Dalla 0.7.8: con un controllo, prima i polinomi (millisecondi; esatti o niente, poi controprova interna).
@@ -580,6 +618,9 @@ class Sessione:
             nomi_vietati = set(c.pezzi) | {c.nome} | set(c.nomi or [])
             candidati = [(s['nome'], s['arita'], s['albero']) for s in self.memoria.soluzioni
                          if s['nome'] not in nomi_vietati]
+            if c.assiomi and self.assiomi is not None:     # dalla 0.7.9: anche gli assiomi certi, dopo la memoria
+                gia = nomi_vietati | {k[0] for k in candidati}
+                candidati += [k for k in self.assiomi.pezzi() if k[0] not in gia]
             r = correggi_scuola_parallelo(X, y, V, w, lib, self.rete, c.tempo, c.costanti, esteso=c.esteso,
                                           pezzi=pezzi, candidati=candidati, preferiti=c.scelti_prima,
                                           accanto=not c.scuola_diretta, processi=self.processi)
@@ -639,6 +680,62 @@ class Sessione:
             comp = semplifica(g.nominato(path))
             c.composta = comp if chiamati(comp) else None
         return out + self.chiedi_o_concludi(c)
+
+    # ---------------------------------------------------------------- assiomi (0.7.9)
+    def prova_assiomi(self, c, X, y, V, w):
+        """Riconoscimento diretto: una voce certa della libreria che spiega gli esempi (qualunque ordine degli ingressi,
+        a meno di un fattore costante, 1 per i monomi; vedi assiomi.spiega) e anche la verifica. Con un controllo la
+        formula deve passare la controprova. Se riesce imposta c.formula; altrimenti la lascia a None."""
+        t0 = perf_counter()
+        r = self.assiomi.riconosci(X, y, c.n)
+        c.cpu += perf_counter() - t0
+        if r is None:
+            return []
+        voce, ordine, fattore = r
+        f = sostituisci(voce['albero'], {'x%d' % i: 'x%d' % j for i, j in enumerate(ordine)})
+        if fattore != 1.:
+            # il decimale più corto che spiega ancora gli esempi (0.99999915534 invece di 0.9999991553361349)
+            for d in range(1, 16):
+                k = round(fattore, d)
+                if k and uguali(k * valori(f, X, c.n), y).all():
+                    fattore = k
+                    break
+        if fattore != 1.:
+            f = ['*', repr(float(fattore)), f]
+        f = semplifica(f)
+        vista = c.formula_vista(f)
+        nome = '%s(%s)' % (voce['nome'], ', '.join(c.nomi[j] if c.nomi else 'x%d' % j for j in ordine))
+        if fattore != 1.:
+            nome = '%s * %s' % (fmt(fattore), nome)
+        if len(w) and not uguali(valori(f, V, c.n), w).all():
+            return [dict(tipo='ok', messaggio='assiomi: %s torna sugli esempi ma non sulla verifica' % nome)]
+        c.formula = f
+        if c.controlli:
+            falliti, _, _ = self.controprova(c)
+            if falliti.any():
+                c.formula = None
+                return [dict(tipo='ok', messaggio='assiomi: %s torna sugli esempi ma non nella controprova' % nome)]
+        c.composta, c.pezzi_scelti = None, []
+        c.origine = 'assioma: ' + voce['nome']
+        return [dict(tipo='ok', messaggio='assiomi: riconosciuto %s = %s (%.3f s)' % (nome, vista, perf_counter() - t0))]
+
+    def promuovi_assioma(self, c, nome):
+        """Dalla 0.7.9, alla conferma: la formula entra da sola fra gli assiomi se viene da un solo controllo
+        'risultato = ...', supera la prova esatta e vale su tutto l'intervallo (decisione dell'utente, 18/12/2026)."""
+        if self.assiomi is None or not self.scrivi_assiomi:
+            return []
+        if c.esito is None or c.esito['stato'] != 'superata':
+            return [dict(tipo='ok', messaggio='assiomi: non entra (serve stato superata)')]
+        if len(c.controlli) != 1 or c.usati:
+            return [dict(tipo='ok', messaggio='assiomi: non entra (serve un solo controllo e nessun pezzo chiesto)')]
+        if self.assiomi.cerca_nome(nome):
+            return [dict(tipo='ok', messaggio='assiomi: c\'è già un assioma con nome %s' % nome)]
+        try:
+            v = self.assiomi.promuovi(nome, c.formula, list(c.nomi), c.controlli[0].testo, [list(c.intervallo)] * c.n)
+        except libreria_assiomi.ErroreAssiomi as e:
+            return [dict(tipo='ok', messaggio='assiomi: non entra (%s)' % e)]
+        return [dict(tipo='ok', messaggio='assiomi: %s entra come %s (%s)' % (nome, v['stato'],
+                'prova esatta superata' if v['stato'] == 'certa' else 'prova esatta impossibile: serve l\'ok dell'utente'))]
 
     # ---------------------------------------------------------------- polinomi (0.7.8)
     def prova_polinomi(self, c, X, y, V, w):
@@ -1120,10 +1217,15 @@ def tempo_testo(e):
     return 'cpu %s s' % e['cpu']
 
 
-def crea_sessione(memoria=None, rete=None):
+def crea_sessione(memoria=None, rete=None, assiomi=None, senza_assiomi=False):
+    """Dalla 0.7.9: assiomi letti da assiomi_skynet.json (o dal file dato); si scrivono solo con la memoria vera
+    o con un file di assiomi dato a mano; senza_assiomi li spegne per tutta la sessione."""
     with np.load(rete or QUI / 'dati' / 'rete13.npz') as z:
         r = dict(z)
-    return Sessione(Memoria(memoria or QUI / 'memoria_skynet.json'), r)
+    mem = Path(memoria or QUI / 'memoria_skynet.json')
+    lib = None if senza_assiomi else libreria_assiomi.Assiomi(assiomi or libreria_assiomi.FILE)
+    scrivibile = not senza_assiomi and (assiomi is not None or mem.resolve() == (QUI / 'memoria_skynet.json').resolve())
+    return Sessione(Memoria(mem), r, lib, scrivibile)
 
 
 def principale(argv=None):
@@ -1132,8 +1234,10 @@ def principale(argv=None):
     ap.add_argument('--json', action='store_true', help='una risposta JSON per riga')
     ap.add_argument('--memoria', type=Path, default=QUI / 'memoria_skynet.json')
     ap.add_argument('--rete', type=Path, default=QUI / 'dati' / 'rete13.npz')
+    ap.add_argument('--assiomi', type=Path, default=None, help='libreria degli assiomi (default assiomi_skynet.json)')
+    ap.add_argument('--senza-assiomi', action='store_true', help='niente assiomi in questa sessione')
     a = ap.parse_args(argv)
-    s = crea_sessione(a.memoria, a.rete)
+    s = crea_sessione(a.memoria, a.rete, a.assiomi, a.senza_assiomi)
     for flusso in (sys.stdout,):
         if hasattr(flusso, 'reconfigure'):
             flusso.reconfigure(encoding='utf-8')

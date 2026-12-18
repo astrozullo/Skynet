@@ -373,6 +373,59 @@ class TestMemoria(Base):
         self.assertFalse(self.mem.exists())
 
 
+class TestAssiomi(Base):
+    """Dalla 0.7.9: libreria degli assiomi (copia in una cartella temporanea; il file vero non si tocca)."""
+    def setUp(self):
+        super().setUp()
+        import shutil, assiomi
+        self.file_ass = Path(self.dir.name) / 'assiomi.json'
+        shutil.copy(QUI / 'assiomi_skynet.json', self.file_ass)
+        self.prima = (QUI / 'assiomi_skynet.json').read_bytes()
+        self.s.assiomi = assiomi.Assiomi(self.file_ass)
+        self.s.scrivi_assiomi = True
+
+    def tearDown(self):
+        self.assertEqual((QUI / 'assiomi_skynet.json').read_bytes(), self.prima)
+        super().tearDown()
+
+    def ipotenusa(self, extra=()):
+        return (['compito ipo ingressi a b'] + list(extra) +
+                ['esempio 3 4 -> 5', 'esempio 5 12 -> 13', 'esempio 8 15 -> 17', 'esempio 1 1 -> 1.4142135623730951',
+                 'verifica 7 24 -> 25', 'domande 0', 'tempo 1', 'cerca'])
+
+    def test_riconoscimento_diretto(self):
+        ev = self.run_(self.ipotenusa())
+        sol = self.tipo(ev, 'soluzione')
+        self.assertTrue(sol and sol[-1]['origine'] == 'assioma: ipotenusa', ev)
+
+    def test_assiomi_no(self):
+        ev = self.run_(self.ipotenusa(['assiomi no']))
+        self.assertFalse(any(e.get('origine', '').startswith('assioma') for e in ev))
+
+    def test_controllo_con_fattore_e_ordine(self):
+        ev = self.run_(['compito sc ingressi h r', 'controllo risultato = 2*3.14159*r*(r + h)', 'intervallo 1 10',
+                        'domande 0', 'cerca'])
+        sol = self.tipo(ev, 'soluzione')[-1]
+        self.assertEqual(sol['origine'], 'assioma: superficie_cilindro')
+        self.assertEqual(sol['stato'], 'superata')
+
+    def test_promozione_alla_conferma(self):
+        ev = self.run_(['compito quarta ingressi a b', 'controllo risultato = (a - b)^4', 'intervallo 1 10',
+                        'domande 0', 'cerca', 'conferma quarta_differenza'])
+        self.assertTrue(any('quarta_differenza entra come certa' in e.get('messaggio', '') for e in ev), ev)
+        self.assertEqual(self.s.assiomi.cerca_nome('quarta_differenza')['stato'], 'certa')
+        # senza permesso di scrittura (prove su una copia della memoria) non entra nulla
+        self.s.scrivi_assiomi = False
+        ev = self.run_(['compito cubo ingressi a b', 'controllo risultato = (a - b)^3', 'intervallo 1 10',
+                        'domande 0', 'cerca', 'conferma cubo_differenza'])
+        self.assertIsNone(self.s.assiomi.cerca_nome('cubo_differenza'))
+
+    def test_senza_assiomi_spenti(self):
+        self.s.assiomi = None
+        ev = self.run_(self.ipotenusa())
+        self.assertFalse(any(e.get('origine', '').startswith('assioma') for e in ev))
+
+
 class TestControllo(Base):
     def test_equazione_senza_esempi(self):
         ev = self.run_(['compito sx ingressi a b', 'controllo 2*risultato + a = b', 'domande 0',

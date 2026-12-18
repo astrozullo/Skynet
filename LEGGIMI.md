@@ -1,4 +1,4 @@
-# Skynet 0.7.8
+# Skynet 0.7.9
 
 Prototipo che trova formule a partire da esempi, dialogando tramite un piccolo linguaggio a righe (vedi `LINGUAGGIO.md`), da terminale o da una finestra minima. Il motore è quello di GENESI 1.9. L'italiano resta fuori dal programma: lo traduce Claude in comandi Skynet, e poi traduce le risposte.
 
@@ -41,6 +41,8 @@ Copiati senza modifiche (SHA-256 uguali agli originali del pacchetto GENESI-1.9-
 17. **Lo studente** (dalla 0.7.7, `studente.py`, `regolazioni.py`, comandi `studia` e `regolazioni`): Skynet prova da solo a cambiare alcune sue manopole (quote di tempo, mosse, tetto dei completamenti, margini della classifica, parametri della soglia, ricetta della ricerca parallela), una per giro e dentro limiti fissi. Misura la candidata sul banco (25 compiti già salvati, copia della memoria) e la tiene solo se è migliore secondo criteri scritti prima (`risultati/CRITERI_STUDENTE.md`), senza perdere compiti sulla riserva (`studente/riserva.sky`, 12 compiti mai usati per sviluppare) e con tutti i test superati; la vecchia va in archivio (le ultime 5) e torna da sola se la nuova peggiora. Non tocca il codice, i file GENESI né la memoria vera. Primi 3 giri di prova (in una cartella a parte): nessuna candidata adottata (nessun guadagno), circa 5 minuti a giro dopo il primo.
 
 18. **Polinomi dagli esempi** (dalla 0.7.8, `polinomi.py`, comando `polinomi`): un meccanismo generale invece di una forma per volta. Skynet prova se il risultato è un polinomio degli ingressi (fino al grado 4) o, con `operazioni estese`, un rapporto di polinomi o una radice; ricava i coefficienti con i minimi quadrati, li tiene solo se tornano esatti e li riconosce come frazioni semplici delle costanti date o di pi greco (con la sola 3.14159 trova il volume della calotta `h*h*(3*r - h)*3.14159/3`). Con un controllo viene per primo (centesimi di secondo); senza, solo se la ricerca normale fallisce. Sulla riserva scritta prima (`risultati/RISERVA_POLINOMI.sky`): 11/11 dentro la famiglia, nessuna formula falsa fuori. Dettagli in `risultati/CRITERI_POLINOMI.md`.
+
+19. **Assiomi, la libreria delle cose certe** (dalla 0.7.9, `assiomi.py`, `assiomi_skynet.json`, comando `assiomi`): separata dai moduli di GENESI e dalla memoria. 30 voci iniziali (aree e volumi classici, identità, fisica, officina, conversioni), ognuna con fonte, unità, campo valido e valori noti; `py assiomi.py` le ricontrolla tutte (formula contro un testo scritto a parte, con prova esatta dove si può e pi trattato come simbolo, unità, valori noti, nessuna coincidenza con i compiti di prova). Skynet le usa per riconoscere subito un compito (qualunque ordine degli ingressi, a meno di un fattore costante; 1 per i prodotti semplici) e come pezzi. Alla `conferma` una formula entra da sola come certa se viene da un controllo `risultato = ...` e supera la prova esatta con frazioni; con radici o pi greco entra come candidata. Dettagli in `LINGUAGGIO.md`, «Assiomi».
 
 ## Requisiti
 
@@ -110,6 +112,7 @@ Prova su Windows fatta dall'utente il 14/12/2026 (Python 3.14.5, NumPy 2.4.6, Po
 - Controlli: l'equazione deve avere una sola soluzione in ogni punto (altrimenti serve una condizione) e Skynet la cerca fra -1000000 e 1000000. Le soluzioni doppie che toccano lo zero senza attraversarlo vengono trovate solo se cadono sui punti della griglia. La controprova su 2000 punti casuali riduce il rischio, ma non è una dimostrazione. Con molte verifiche automatiche una ricerca può durare diverse decine di secondi.
 - Scuola (`usa automatico`): la classifica prova ingressi, costanti e un solo argomento composto per pezzo (foglia op foglia con `+ - *`); argomenti più complessi, divisioni, radici o più composti insieme non sono provati. Un pezzo che serve accanto ad altri ingressi (per esempio `ipotenusa(a, b) - a`) finisce in basso nella classifica (posto 11 su 21): `usa automatico` lo risolve dalla 0.6.2 (ipotesi «pezzo ⊕ ingresso» solo se quasi perfetta; `usa automatico diretto` dà l'ordine vecchio). Se la ricerca semplice è l'unica a poter riuscire ma richiede più del 40% del tempo, la scuola la interrompe: non è successo nei compiti provati, ma questo caso non è stato misurato. Provata solo con 11 e 21 pezzi in memoria. Coppie di pezzi (0.7.1): solo somma e differenza, solo pezzi con al più 100 assegnazioni di argomenti (i pezzi a 3 argomenti di solito sono esclusi), solo argomenti semplici.
 - Polinomi (0.7.8): solo polinomi fino al grado 4, rapporti con denominatore fino al grado 2 e loro radici; niente funzioni trigonometriche, esponenziali o tratti. Senza controllo servono più esempi delle incognite (13 per il grado 3 in 2 ingressi). Una formula vera fatta di un prodotto per una radice viene scritta espansa. Le formule trovate così non usano i pezzi della memoria.
+- Assiomi (0.7.9): la prova esatta vale solo per `+ - * /` e potenze intere; «certa» vuol dire uguale alla regola data, non che la regola sia giusta. Un fattore costante lungo (3.14159 al posto di pi) dà formule meno leggibili (`0.999999155 * superficie_cilindro(r, h)`). La libreria non ha blocchi, come la memoria.
 - Il file di memoria non ha blocchi: va usata una sola sessione Skynet alla volta per file.
 
 ## File
@@ -121,6 +124,8 @@ Prova su Windows fatta dall'utente il 14/12/2026 (Python 3.14.5, NumPy 2.4.6, Po
 | `controllo.py` | Lettore sicuro dei controlli, soluzione numerica, controprova |
 | `motore.py` | Ricerca con correzione, ricerca dell'alternativa, sonde, semplificazione |
 | `memoria.py` | Memoria che cresce |
+| `assiomi.py`, `assiomi_skynet.json` | Libreria degli assiomi (cose certe), verifica e promozione |
+| `test_assiomi.py` | Test della libreria degli assiomi |
 | `verifica.py` | Codice C/Python e controllo finale |
 | `nucleo13.py`, `nucleo14.py`, `memoria16.py` | Nucleo GENESI 1.9, invariato |
 | `dati/rete13.npz`, `dati/moduli_base.json` | Rete guida e moduli di GENESI |

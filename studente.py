@@ -159,8 +159,9 @@ def esegui_serie(sky, reg, python=None, memoria=None):
         regolazioni.scrivi(reg, rp)
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', PYTHONIOENCODING='utf-8')
         env[regolazioni.VARIABILE] = str(rp)
+        # Dalla 0.7.9: banco e riserva senza assiomi, così la libreria che cresce non cambia le misure (e non bara).
         p = subprocess.run([python or sys.executable, str(QUI / 'skynet.py'), '--json', '--memoria', str(mem),
-                            str(sky)], cwd=QUI, env=env, capture_output=True, text=True, encoding='utf-8',
+                            '--senza-assiomi', str(sky)], cwd=QUI, env=env, capture_output=True, text=True, encoding='utf-8',
                            errors='replace', timeout=ATTESA_FILE)
     return esiti(p.stdout, Path(sky).stem)
 
