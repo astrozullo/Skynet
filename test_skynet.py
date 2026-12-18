@@ -66,10 +66,11 @@ class TestRicerca(Base):
     def test_budget(self):
         # Compito che con la sola memoria base richiede oltre 10 s: con 0.3 s deve fermarsi per tempo.
         # Il tempo CPU su Windows avanza a scatti, quindi il test non usa budget sotto la risoluzione.
+        # scomponi no: dalla 0.7.6 la soglia dagli esempi trova |a - b| come formula a tratti (a - b <= 0).
         pts = [(0, 0), (1, 3), (4, 1), (-2, 5), (2.5, -1), (3, 3)]
         ev = self.run_(['compito triplo ingressi a b'] +
                        ['esempio %r %r -> %r' % (a, b, abs(a - b) * 3 + 0.5) for a, b in pts] +
-                       ['costante 3', 'memoria base', 'tempo 0.3', 'domande 0', 'cerca'])
+                       ['costante 3', 'memoria base', 'tempo 0.3', 'domande 0', 'scomponi no', 'cerca'])
         self.assertEqual(self.tipo(ev, 'nessuna_soluzione')[0]['motivo'], 'tempo')
         self.assertEqual(self.s.esegui('tempo 0.000001')[0]['tipo'], 'errore')
 
@@ -163,9 +164,12 @@ class TestDati(Base):
                  lambda e: 1 / e[0] + e[1] * e[0], lambda e: 0.0490874 * (e[0] ** 4 - e[1] ** 4)]
         for f in lisce:
             self.assertIsNone(sc.trova_soglia(sc.Funzione([0, 1], f), rng, (1., 10.)))
-        x, a, b = sc.trova_soglia(sc.Funzione([0, 1], lambda e: e[0] * e[1] if e[1] > 6.3 else e[0] + e[1]), rng, (1., 10.))
-        self.assertTrue(x == 1 and a < 6.3 < b, (x, a, b))
-        self.assertIsNone(sc.trova_soglia(sc.Funzione([0, 1], lambda e: 1. if e[0] > e[1] else 0.), rng, (1., 10.)))
+        x, j, a, b = sc.trova_soglia(sc.Funzione([0, 1], lambda e: e[0] * e[1] if e[1] > 6.3 else e[0] + e[1]), rng,
+                                     (1., 10.))
+        self.assertTrue(x == 1 and j is None and a < 6.3 < b, (x, j, a, b))
+        # dalla 0.7.6 una soglia fra due ingressi si riconosce come tale (prima: nessuna soglia)
+        x, j, a, b = sc.trova_soglia(sc.Funzione([0, 1], lambda e: 1. if e[0] > e[1] else 0.), rng, (1., 10.))
+        self.assertTrue(j is not None and a < 0 < b, (x, j, a, b))
 
     def test_scomposizione_a_tratti(self):
         # 0.7.5: formula a tratti con la soglia trovata da Skynet; con >= il punto della soglia va a destra
@@ -179,9 +183,48 @@ class TestDati(Base):
         for n, t, atteso in ((50, 2, 130), (49.999999, 2, 149.999997), (50.000001, 2, 130.000002), (10, 3, 45)):
             self.assertAlmostEqual(spazio['tl'](n, t), atteso, places=6)
 
+    def test_soglia_relativa(self):
+        # 0.7.6: soglia fra due ingressi (x < x_j + c), non scambiata per una soglia fissa
+        import scomposizione as sc
+        rng = np.random.default_rng(0)
+        F = sc.Funzione([0, 1], lambda e: e[0] * e[1] if e[0] > e[1] + 2 else e[0] + e[1])
+        x, j, a, b = sc.trova_soglia(F, rng, (0., 10.))
+        self.assertTrue(j is not None and a < 2 < b and {x, j} == {0, 1}, (x, j, a, b))
+        self.assertIsNone(sc.trova_soglia(sc.Funzione([0, 1], lambda e: e[0] * e[1] if e[0] > 2 * e[1] else 0.), rng,
+                                          (1., 10.)))
+
+    def test_scomposizione_soglia_fra_ingressi(self):
+        # 0.7.6: con un controllo, se(a > b, ...) diventa (b < a) ? ... : ...; a = b va a destra della condizione
+        ev = self.run_(['compito ps ingressi a b', 'controllo risultato = se(a > b, a*b, a + b)', 'intervallo 0 10',
+                        'domande 0', 'tempo 10', 'cerca'])
+        sol = self.tipo(ev, 'soluzione')
+        self.assertTrue(sol and sol[0]['stato'] == 'superata', ev[-1])
+        self.assertIn('se(a <= b,', sol[0]['origine'])
+        spazio = {}
+        exec(sol[0]['Python'], spazio)
+        for a, b in ((3, 3), (3.000001, 3), (2.999999, 3), (7, 2), (1, 8)):
+            self.assertAlmostEqual(spazio['ps'](a, b), a * b if a > b else a + b, places=6)
+
+    def test_soglia_dagli_esempi(self):
+        # 0.7.6: senza controllo, se la ricerca normale fallisce la soglia si ricava dagli esempi (buco fra -4 e -2)
+        f = lambda x: x ** 3 if x < -3 else 2 * x + 1
+        ev = self.run_(['compito sl ingressi x'] + ['esempio %d -> %d' % (x, f(x)) for x in range(-8, 9, 2)] +
+                       ['prova %d -> %d' % (x, f(x)) for x in (-7, -5, 1, 7)] + ['domande 0', 'tempo 5', 'cerca'])
+        sol = self.tipo(ev, 'soluzione')
+        self.assertTrue(sol and sol[0]['stato'] == 'superata', ev[-1])
+        self.assertTrue(sol[0]['origine'].startswith('se/allora dagli esempi: se(x <= -3'), sol[0]['origine'])
+
+    def test_esempi_senza_soglia(self):
+        # 0.7.6: se la ricerca normale riesce, nessuna soglia dagli esempi
+        ev = self.run_(['compito ss ingressi a b'] + ['esempio %d %d -> %d' % (a, b, a * b + a) for a, b in
+                                                      [(1, 2), (3, 4), (2, 2), (5, 1), (4, 3), (6, 2), (0, 5)]] +
+                       ['domande 0', 'cerca'])
+        self.assertFalse(any(e['tipo'] == 'ok' and 'soglia' in e['messaggio'] for e in ev))
+        self.assertEqual(self.tipo(ev, 'soluzione')[0]['origine'], 'ricerca')
+
     def test_tratti_ma_formula_corta_senza_se(self):
-        # 0.7.5: fmax ha la soglia a = b, fra due ingressi: non è una soglia su un ingresso, resta fmax senza se
-        # (fabs(x), con la soglia su x, la copre test_modulo_con_condizione con il tentativo breve senza soglie)
+        # fmax ha la soglia a = b, fra due ingressi (trovata dalla 0.7.6): il tentativo breve senza soglie la trova
+        # come fmax, senza se (fabs(x), soglia su x, la copre test_modulo_con_condizione)
         ev = self.run_(['compito mx ingressi a b', 'controllo risultato = max(a, b)', 'intervallo -10 10', 'domande 0',
                         'tempo 10', 'cerca'])
         sol = self.tipo(ev, 'soluzione')[0]

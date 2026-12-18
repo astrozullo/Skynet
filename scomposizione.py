@@ -33,16 +33,25 @@ PICCO = 50.            # un gomito o salto: differenza terza almeno PICCO volte 
 class Funzione:
     """Una funzione di alcuni ingressi (indici 0..n-1 del compito), calcolata dal controllo. f(dict indice->valore).
     dominio (dalla 0.7.5): {indice: (minimo, massimo)} per gli ingressi ristretti a un lato di una soglia;
-    fuori dal dominio la funzione vale None."""
-    def __init__(self, ingressi, f, dominio=None):
+    vincoli (dalla 0.7.6): [(i, j, minimo, massimo)] con minimo <= x_i - x_j <= massimo (soglie fra due ingressi);
+    fuori dal dominio o dai vincoli la funzione vale None. ristretta: lei o una funzione da cui è calcolata ha limiti."""
+    def __init__(self, ingressi, f, dominio=None, vincoli=(), ristretta=False):
         self.ingressi, self.f = list(ingressi), f
         self.dominio = {i: d for i, d in (dominio or {}).items() if i in self.ingressi}
+        self.vincoli = [v for v in vincoli if v[0] in self.ingressi and v[1] in self.ingressi]
+        self.ristretta = bool(ristretta or self.dominio or self.vincoli or getattr(f, 'ristretta', False))
 
-    def __call__(self, env):
+    def dentro(self, env):
         for i, (lo, hi) in self.dominio.items():
             if not lo <= env[i] <= hi:
-                return None
-        return self.f(env)
+                return False
+        for i, j, lo, hi in self.vincoli:
+            if not lo <= env[i] - env[j] <= hi:
+                return False
+        return True
+
+    def __call__(self, env):
+        return self.f(env) if self.dentro(env) else None
 
     def limiti(self, i, limiti):
         return self.dominio.get(i, limiti)
@@ -66,6 +75,40 @@ def _vicini(a, b):
 def _punti(ingressi, rng, limiti, k=PROVE, dominio=None):
     dominio = dominio or {}
     return [{a: float(rng.uniform(*dominio.get(a, limiti))) for a in ingressi} for _ in range(k)]
+
+
+def _campioni(F, rng, limiti, k=PROVE):
+    """Punti casuali dove F è definita per dominio e vincoli (dalla 0.7.6). Senza vincoli come _punti."""
+    if not F.vincoli:
+        return _punti(F.ingressi, rng, limiti, k, F.dominio)
+    out = []
+    for _ in range(200 * k):
+        p = {a: float(rng.uniform(*F.limiti(a, limiti))) for a in F.ingressi}
+        if F.dentro(p):
+            out.append(p)
+            if len(out) == k:
+                break
+    return out
+
+
+def _scansione(F, x, base, xs):
+    """Tratti della griglia xs (lungo x, altri ingressi da base) con un picco, come coppie di indici, oppure None se la
+    scansione non si può usare. Funzione ristretta (dalla 0.7.6): si usa il pezzo dove è definita, se è uno solo."""
+    v = [F({**base, x: float(t)}) for t in xs]
+    if not F.ristretta:
+        if any(u is None or not np.isfinite(u) for u in v):
+            return None
+        return [(max(k0 - 1, 0), min(k1 + 4, GRIGLIA - 1)) for k0, k1 in _picchi(np.array(v))]
+    idx = np.array([k for k, u in enumerate(v) if u is not None and np.isfinite(u)])
+    if len(idx) < 30 or np.any(np.diff(idx) != 1):
+        return None
+    w = np.array([v[k] for k in idx])
+    out = []
+    for k0, k1 in _picchi(w):
+        i0, i1 = idx[0] + max(k0 - 1, 0), idx[0] + min(k1 + 4, len(w) - 1)
+        if i0 > idx[0] + 1 and i1 < idx[-1] - 1:          # al bordo del pezzo definito un picco può essere il bordo
+            out.append((int(i0), int(i1)))
+    return out
 
 
 def _picchi(v):
@@ -95,11 +138,11 @@ def trova_soglia(F, rng, limiti):
         altri = [a for a in F.ingressi if a != x]
         tratti = []
         for base in _punti(altri, rng, limiti, BASI, F.dominio):
-            v = [F({**base, x: float(t)}) for t in xs]
-            if any(u is None or not np.isfinite(u) for u in v):
-                break
             # [primo, ultimo] punto della griglia che contiene il picco, un punto di margine per parte
-            tratti.append([(max(k0 - 1, 0), min(k1 + 4, GRIGLIA - 1)) for k0, k1 in _picchi(np.array(v))])
+            t = _scansione(F, x, base, xs)
+            if t is None:
+                break
+            tratti.append(t)
         if len(tratti) < BASI:
             continue
         for i0, i1 in tratti[0]:
@@ -111,17 +154,73 @@ def trova_soglia(F, rng, limiti):
                     break
                 i0, i1 = min(i0, pari[0][0]), max(i1, pari[0][1])
             else:
-                return x, float(xs[i0]), float(xs[i1])
+                if altri and not _conferma(F, x, altri, xs, i0, i1, None, limiti):
+                    continue                  # due basi vicine per caso: la soglia si sposta con un altro ingresso
+                return x, None, float(xs[i0]), float(xs[i1])
+    return soglia_relativa(F, rng, limiti)
+
+
+def _conferma(F, x, altri, xs, i0, i1, j, limiti, quante=2):
+    """Altre basi (generatore a parte, per non cambiare quello della scomposizione) devono avere il picco allo stesso
+    posto (j None) o allo stesso x - x_j. Una base con la soglia fuori dalla griglia non conta."""
+    rng = np.random.default_rng(99)
+    ua, ub = xs[i0], xs[i1]
+    for base in _punti(altri, rng, limiti, quante, F.dominio):
+        off = 0. if j is None else base[j]
+        t = _scansione(F, x, base, xs)
+        if t is None:
+            continue
+        if j is not None and (ub + off < xs[2] or ua + off > xs[-3]):
+            continue
+        if not any(xs[k0] - off <= ub and ua <= xs[k1] - off for k0, k1 in t):
+            return False
+    return True
+
+
+def soglia_relativa(F, rng, limiti, basi=4):
+    """Dalla 0.7.6: soglia fra due ingressi, x < x_j + c con lo stesso c per tutte le basi che la vedono (almeno 2).
+    Restituisce (x, j, ua, ub) con c fra ua e ub, oppure None."""
+    if len(F.ingressi) < 2:
+        return None
+    for x in F.ingressi:
+        lo, hi = F.limiti(x, limiti)
+        xs = np.linspace(lo, hi, GRIGLIA)
+        altri = [a for a in F.ingressi if a != x]
+        scans = [(b, _scansione(F, x, b, xs)) for b in _punti(altri, rng, limiti, basi, F.dominio)]
+        scans = [(b, t) for b, t in scans if t is not None]
+        for j in altri:
+            for n0, (b0, t0) in enumerate(scans):
+                for i0, i1 in t0:
+                    if i0 <= 1 or i1 >= GRIGLIA - 2:
+                        continue
+                    ua, ub = xs[i0] - b0[j], xs[i1] - b0[j]
+                    conferme, ok = 1, True
+                    for n1, (b1, t1) in enumerate(scans):
+                        if n1 == n0 or ub + b1[j] < xs[2] or ua + b1[j] > xs[-3]:
+                            continue          # la stessa base, o la soglia cadrebbe fuori dalla griglia
+                        pari = [(k0, k1) for k0, k1 in t1 if xs[k0] - b1[j] <= ub and ua <= xs[k1] - b1[j]]
+                        if not pari:
+                            ok = False
+                            break
+                        k0, k1 = pari[0]
+                        ua, ub = min(ua, xs[k0] - b1[j]), max(ub, xs[k1] - b1[j])
+                        conferme += 1
+                    if ok and conferme >= 2:
+                        return x, j, float(ua), float(ub)
     return None
 
 
 def prova_forma(F, rng, limiti, diviso=True):
     """Prima forma riconosciuta: (tipo, dati) oppure None."""
-    P = _punti(F.ingressi, rng, limiti, dominio=F.dominio)
+    P = _campioni(F, rng, limiti)
     base = [F(p) for p in P]
-    if any(b is None for b in base):
+    if len(P) < PROVE or any(b is None for b in base):
         return None
+    # Dalla 0.7.6: con un vincolo x_i - x_j il dominio non è un prodotto: niente forme che separano x_i da x_j.
+    legati = {i for v in F.vincoli for i in v[:2]}
     for x in F.ingressi:
+        if x in legati:
+            continue
         doppi = [F({**p, x: 2 * p[x]}) for p in P]
         piu = [F({**p, x: p[x] + 1}) for p in P]
         if all(b != 0 for b in base) and all(_vicini(d, 2 * b) for d, b in zip(doppi, base)):
@@ -138,7 +237,11 @@ def prova_forma(F, rng, limiti, diviso=True):
             B = [a for a in F.ingressi if a not in A]
             if r * 2 == n and A[0] != F.ingressi[0]:
                 continue                                    # ogni divisione una volta sola
-            Q = _punti(F.ingressi, rng, limiti, dominio=F.dominio)
+            if any((i in A) != (j in A) for i, j, _, _ in F.vincoli):
+                continue
+            Q = _campioni(F, rng, limiti)
+            if len(Q) < len(P):
+                continue
             ok = True
             for p, q in zip(P, Q):
                 ab, a2b2 = F(p), F(q)
@@ -151,12 +254,12 @@ def prova_forma(F, rng, limiti, diviso=True):
                 for b0 in (0., 1.):
                     if F({**{a: b0 for a in A}, **{b: b0 for b in B}}) is not None:
                         return ('somma', (list(A), B, b0))
-    if n == 2:                                          # termine misto (dalla 0.7.4): f = G(a) + H(b) + k*a*b
+    if n == 2 and not F.vincoli:                        # termine misto (dalla 0.7.4): f = G(a) + H(b) + k*a*b
         a, b = F.ingressi
         z = F({a: 0., b: 0.})
         if z is not None:
             ks = []
-            for p in _punti(F.ingressi, rng, limiti, dominio=F.dominio):
+            for p in _campioni(F, rng, limiti):
                 u, ga, hb = F(p), F({a: p[a], b: 0.}), F({a: 0., b: p[b]})
                 if None in (u, ga, hb) or p[a] * p[b] == 0:
                     return None
@@ -177,12 +280,10 @@ def scomponi(F, rng, limiti, diviso=True, profondita=0, tratti=True):
     if tratti:
         s = trova_soglia(F, rng, limiti)
         if s is not None:
-            x, a, b = s
-            lo, hi = F.limiti(x, limiti)
-            sx = Funzione(F.ingressi, F, {**F.dominio, x: (lo, a)})
-            dx = Funzione(F.ingressi, F, {**F.dominio, x: (b, hi)})
+            x, j, a, b = s
+            sx, dx, _ = _lati(F, x, j, a, b, limiti)
             return ('tratti', x, a, b, scomponi(sx, rng, limiti, diviso, profondita + 1, tratti),
-                    scomponi(dx, rng, limiti, diviso, profondita + 1, tratti), F, {})
+                    scomponi(dx, rng, limiti, diviso, profondita + 1, tratti), F, {'rel': j})
     forma = prova_forma(F, rng, limiti, diviso)
     if forma is None:
         return ('gradino', F)
@@ -198,7 +299,7 @@ def scomponi(F, rng, limiti, diviso=True, profondita=0, tratti=True):
             if v is None:
                 return None
             return {'per': v / r, 'diviso': v * r, 'piu': v - r, 'meno': v + r}[tipo]
-        return (tipo, x, scomponi(Funzione([a for a in F.ingressi if a != x], g, F.dominio), rng, limiti, diviso,
+        return (tipo, x, scomponi(Funzione([a for a in F.ingressi if a != x], g, F.dominio, F.vincoli, F.ristretta), rng, limiti, diviso,
                                   profondita + 1, tratti))
     if tipo == 'misto':
         a, b, k = dati
@@ -209,8 +310,8 @@ def scomponi(F, rng, limiti, diviso=True, profondita=0, tratti=True):
         def Hb(env, F=F, a=a):
             u, w = F({**env, a: 0.}), F({a: 0., b: 0.})
             return None if u is None or w is None else u - w
-        return ('misto', scomponi(Funzione([a], Ga, F.dominio), rng, limiti, diviso, profondita + 1, tratti),
-                scomponi(Funzione([b], Hb, F.dominio), rng, limiti, diviso, profondita + 1, tratti), k, a, b)
+        return ('misto', scomponi(Funzione([a], Ga, F.dominio, F.vincoli, F.ristretta), rng, limiti, diviso, profondita + 1, tratti),
+                scomponi(Funzione([b], Hb, F.dominio, F.vincoli, F.ristretta), rng, limiti, diviso, profondita + 1, tratti), k, a, b)
     A, B, b0 = dati
 
     def G(env, F=F, B=B, b0=b0):
@@ -219,8 +320,18 @@ def scomponi(F, rng, limiti, diviso=True, profondita=0, tratti=True):
     def H(env, F=F, A=A, B=B, b0=b0):
         u, w = F({**{a: b0 for a in A}, **env}), F({**{a: b0 for a in A}, **{b: b0 for b in B}})
         return None if u is None or w is None else u - w
-    return ('somma', scomponi(Funzione(A, G, F.dominio), rng, limiti, diviso, profondita + 1, tratti),
-            scomponi(Funzione(B, H, F.dominio), rng, limiti, diviso, profondita + 1, tratti))
+    return ('somma', scomponi(Funzione(A, G, F.dominio, F.vincoli, F.ristretta), rng, limiti, diviso, profondita + 1, tratti),
+            scomponi(Funzione(B, H, F.dominio, F.vincoli, F.ristretta), rng, limiti, diviso, profondita + 1, tratti))
+
+
+def _lati(F, x, j, a, b, limiti):
+    """Le parti di F a sinistra, a destra e nel buco di una soglia (u = x, o u = x - x_j, fra a e b)."""
+    if j is None:
+        lo, hi = F.limiti(x, limiti)
+        return tuple(Funzione(F.ingressi, F, {**F.dominio, x: d}, F.vincoli, F.ristretta)
+                     for d in ((lo, a), (b, hi), (a, b)))
+    return tuple(Funzione(F.ingressi, F, F.dominio, F.vincoli + [(x, j, u, w)], True)
+                 for u, w in ((-np.inf, a), (b, np.inf), (a, b)))
 
 
 def gradini(albero):
@@ -245,10 +356,16 @@ def descrivi(albero, nomi):
         x, a, b, sx, dx, _, info = albero[1:]
         if 'solo' in info:
             return descrivi(sx if info['solo'] == 'sinistra' else dx, nomi)
+        j = info.get('rel')
+        rif = '' if j is None else nomi[j]
         if 'soglia' in info:
-            cond = '%s %s %.12g' % (nomi[x], '<' if info['uguale_a_destra'] else '<=', info['soglia'])
-        else:
+            c = info['soglia']
+            dx_ = ('%.12g' % c) if j is None else (rif if c == 0 else '%s + %.12g' % (rif, c))
+            cond = '%s %s %s' % (nomi[x], '<' if info['uguale_a_destra'] else '<=', dx_)
+        elif j is None:
             cond = '%s < soglia fra %.6g e %.6g' % (nomi[x], a, b)
+        else:
+            cond = '%s - %s < soglia fra %.6g e %.6g' % (nomi[x], rif, a, b)
         return 'se(%s, %s, %s)' % (cond, descrivi(sx, nomi), descrivi(dx, nomi))
     if t == 'somma':
         return '(%s + %s)' % (descrivi(albero[1], nomi), descrivi(albero[2], nomi))
@@ -273,6 +390,8 @@ def ricomponi(albero, formule):
         if info.get('solo') == 'destra':
             return ricomponi(dx, formule)
         s, v = str(info['soglia'] + 0.), 'x%d' % x
+        if info.get('rel') is not None:                  # dalla 0.7.6: soglia fra due ingressi, x < x_j + c
+            s = 'x%d' % info['rel'] if info['soglia'] == 0 else ('+', 'x%d' % info['rel'], s)
         if info['uguale_a_destra']:                    # x < s: sinistra; x >= s: destra
             return ('if', ('<', v, s), ricomponi(sx, formule), ricomponi(dx, formule))
         return ('if', ('<', s, v), ricomponi(dx, formule), ricomponi(sx, formule))   # x <= s: sinistra
@@ -305,17 +424,20 @@ def fissa_soglie(albero, formule, valuta, rng, limiti):
     if not (fissa_soglie(sx, formule, valuta, rng, limiti) and fissa_soglie(dx, formule, valuta, rng, limiti)):
         return False
     fs, fd = ricomponi(sx, formule), ricomponi(dx, formule)
-    lo, hi = F.limiti(x, limiti)
+    j = info.get('rel')
+    lato_sx, lato_dx, _ = _lati(F, x, j, a, b, limiti)
     # Soglia finta: un ramo spiega anche l'altro lato.
-    for nome, f, dominio in (('sinistra', fs, (b, hi)), ('destra', fd, (lo, a))):
-        P = _punti(F.ingressi, rng, limiti, 20, {**F.dominio, x: dominio})
-        if all(_uguale(F(p), valuta(f, p)) for p in P):
+    for nome, f, lato in (('sinistra', fs, lato_dx), ('destra', fd, lato_sx)):
+        P = _campioni(lato, rng, limiti, 20)
+        if P and all(_uguale(F(p), valuta(f, p)) for p in P):
             info['solo'] = nome
             return True
     basi = _punti([i for i in F.ingressi if i != x], rng, limiti, 3, F.dominio)
     base = basi[0]
-    sinistra = lambda u, base=base: _uguale(F({**base, x: u}), valuta(fs, {**base, x: u}))
-    destra = lambda u, base=base: _uguale(F({**base, x: u}), valuta(fd, {**base, x: u}))
+    off = lambda q: 0. if j is None else q[j]            # u = x - off: la soglia è su u
+    punto = lambda q, u: {**q, x: u + off(q)}
+    sinistra = lambda u, base=base: _uguale(F(punto(base, u)), valuta(fs, punto(base, u)))
+    destra = lambda u, base=base: _uguale(F(punto(base, u)), valuta(fd, punto(base, u)))
     if not (sinistra(a) and destra(b)):
         return False
     u, w = a, b
@@ -337,9 +459,9 @@ def fissa_soglie(albero, formule, valuta, rng, limiti):
 
     def coerente(c):
         d = 1e-7 * (1. + abs(c))
-        for base in basi:
+        for q in basi:
             for p, f in ((c - d, fs), (c + d, fd)):
-                env = {**base, x: p}
+                env = punto(q, p)
                 if not _uguale(F(env), valuta(f, env)):
                     return False
         return True
@@ -349,8 +471,8 @@ def fissa_soglie(albero, formule, valuta, rng, limiti):
             break
     else:
         return False
-    l = all(_uguale(F({**q, x: c}), valuta(fs, {**q, x: c})) for q in basi)
-    r = all(_uguale(F({**q, x: c}), valuta(fd, {**q, x: c})) for q in basi)
+    l = all(_uguale(F(punto(q, c)), valuta(fs, punto(q, c))) for q in basi)
+    r = all(_uguale(F(punto(q, c)), valuta(fd, punto(q, c))) for q in basi)
     if not (l or r):
         return False
     info['soglia'], info['uguale_a_destra'] = c, r
@@ -361,10 +483,9 @@ def punti_ai_lati(albero, rng, limiti, k=20):
     """Punti {indice: valore} da entrambi i lati di ogni soglia dell'albero (per controllare una formula senza soglie)."""
     out = []
     if albero[0] == 'tratti':
-        x, a, b, sx, dx, F, _ = albero[1:]
-        lo, hi = F.limiti(x, limiti)
-        for d in ((lo, a), (b, hi), (a, b)):
-            out += [p for p in _punti(F.ingressi, rng, limiti, k, {**F.dominio, x: d}) if F(p) is not None]
+        x, a, b, sx, dx, F, info = albero[1:]
+        for lato in _lati(F, x, info.get('rel'), a, b, limiti):
+            out += [p for p in _campioni(lato, rng, limiti, k) if F(p) is not None]
         out += punti_ai_lati(sx, rng, limiti, k) + punti_ai_lati(dx, rng, limiti, k)
     elif albero[0] in ('somma', 'misto'):
         out += punti_ai_lati(albero[1], rng, limiti, k) + punti_ai_lati(albero[2], rng, limiti, k)

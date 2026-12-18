@@ -21,11 +21,12 @@ import scomposizione
 from motore import sostituisci
 from time import perf_counter
 
-VERSIONE = '0.7.5'
+VERSIONE = '0.7.6'
 MAX_INGRESSI = 4      # dalla 0.7.1 (prima 3); il motore non ha un limite proprio, il tetto vero sono le 7 mosse
 QUI = Path(__file__).resolve().parent
 SEZIONI = ('esempio', 'verifica', 'prova')
 MODI = ('mista', 'base', 'spenta')
+TRATTI_ESEMPI = 3        # dalla 0.7.6: esempi per lato nella ricerca di una soglia dagli esempi
 PROVA_SENZA_SOGLIE = 2.  # dalla 0.7.5: secondi del tentativo senza soglie quando la scomposizione ne trova una
 AUTO_ESEMPI = 6        # esempi generati dal controllo
 AUTO_VERIFICA = 20     # punti di verifica generati dal controllo (metà semplici, metà casuali)
@@ -546,6 +547,7 @@ class Sessione:
             r = correggi(X, y, V, w, lib, self.rete, c.tempo, c.costanti, esteso=c.esteso, pezzi=pezzi)
         g = self.grammatica_di(c)       # dopo la ricerca: comprende anche i pezzi scelti da Skynet
         c.cpu += r['cpu']
+        r['cpu'] = 0.
         for i, p in enumerate(r['passi'], 1):
             if 'albero' not in p:
                 continue
@@ -554,6 +556,15 @@ class Sessione:
                             errori=p.get('errori'), origine='ricerca',
                             aggiunti=[dict(ingresso=c.punto(a['x']), atteso=a['atteso'], ottenuto=a['ottenuto'])
                                       for a in p['aggiunti']]))
+        if 'albero' not in r and c.scomponi and not c.scomposto and not c.controlli and len(y) >= 2 * TRATTI_ESEMPI:
+            # Dalla 0.7.6: senza controllo, se la ricerca normale fallisce prova una soglia ricavata dagli esempi.
+            c.scomposto = True
+            c.cpu += r['cpu']
+            altro = self.prova_tratti_esempi(c, X, y, V, w)
+            if c.formula is not None:
+                return out + altro + self.chiedi_o_concludi(c)
+            out += altro
+            r['cpu'] = 0.
         if 'albero' not in r:
             motivo = r['stop']
             if motivo == 'limite correzioni':
@@ -625,7 +636,7 @@ class Sessione:
             # dalla 0.7.5 un gradino può essere ristretto a un lato di una soglia: punti solo nel suo dominio
             dom = [G.limiti(j, c.intervallo) for j in G.ingressi]
             dentro = lambda p: all(lo <= v <= hi for v, (lo, hi) in zip(p, dom))
-            S = sonde(len(nomi), set(), massimo=4000 if G.dominio else 200, limiti=c.intervallo)
+            S = sonde(len(nomi), set(), massimo=4000 if G.ristretta else 200, limiti=c.intervallo)
             rng = np.random.default_rng(i + 7)
             casuali = [tuple(float(np.round(rng.uniform(lo, hi), 2)) + 0. for lo, hi in dom) for _ in range(30)]
             casuali = [p for p in casuali if dentro(p)]
@@ -674,6 +685,76 @@ class Sessione:
         c.composta = comp if chiamati(comp) else None
         c.origine = 'scomposizione a gradini: ' + descr
         return True
+
+    # ---------------------------------------------------------------- soglie dagli esempi (0.7.6)
+    def prova_tratti_esempi(self, c, X, y, V, w):
+        """Senza controllo: ordina gli esempi per un ingresso (o per la differenza fra due), cerca una formula sui primi
+        TRATTI_ESEMPI e una sugli ultimi, e conta quanti esempi consecutivi spiegano dai due capi. Se insieme li coprono
+        tutti, la soglia sta nel buco fra i due gruppi: si sceglie il decimale più corto nel buco, con l'uguale a sinistra.
+        Se riesce imposta c.formula (poi i controlli di sempre su verifica e prova)."""
+        out, t0, N = [], perf_counter(), len(y)
+        ordini = [(i, None) for i in range(c.n)] + [(i, j) for i in range(c.n) for j in range(i + 1, c.n)]
+        ricerche = 4 * len(ordini)
+        nome = lambda i, j: c.nomi[i] if j is None else '%s - %s' % (c.nomi[i], c.nomi[j])
+        for i, j in ordini:
+            chiave = X[i] - (X[j] if j is not None else 0.)
+            ordine = np.argsort(chiave, kind='stable')
+            k, yy, XX = chiave[ordine], y[ordine], X[:, ordine]
+            for m in (TRATTI_ESEMPI, TRATTI_ESEMPI + 1):
+                if 2 * m > N:
+                    break
+                formule = []
+                if perf_counter() - t0 >= c.tempo:
+                    break                     # il tempo della soglia è finito (vale tempo, come la ricerca normale)
+                for lato, idx in (('sotto', range(m)), ('sopra', range(N - m, N))):
+                    s = Compito('lato_%s' % lato, list(c.nomi))
+                    s.costanti, s.esteso, s.modo, s.pezzi = list(c.costanti), c.esteso, c.modo, list(c.pezzi)
+                    s.scuola, s.scuola_diretta, s.domande, s.scomponi = c.scuola, c.scuola_diretta, 0, False
+                    s.tempo = max((c.tempo - (perf_counter() - t0)) / max(ricerche, 1), .1)
+                    ricerche -= 1
+                    for q in idx:
+                        s.aggiungi('esempio', tuple(float(v) for v in XX[:, q]), float(yy[q]))
+                    self.risolvi(s)
+                    c.cpu += s.cpu
+                    formule.append(s.formula if s.formula is not None and s.esito is not None
+                                   and not s.esito['stato'].startswith('respinta') else None)
+                if None in formule:
+                    continue
+                fs, fd = formule
+                ok_s = uguali(valori(fs, XX, c.n), yy)
+                ok_d = uguali(valori(fd, XX, c.n), yy)
+                L = int(np.argmin(ok_s)) if not ok_s.all() else N      # esempi spiegati dal basso
+                R = int(np.argmin(ok_d[::-1])) if not ok_d.all() else N
+                if L >= N or R >= N:
+                    continue                  # una formula li spiega tutti: non è una soglia (la ricerca normale non l'ha vista)
+                if L + R < N:
+                    continue
+                lo, hi = k[N - R - 1], k[L]
+                if not lo < hi:
+                    continue
+                soglia = None
+                for cifre in range(-6, 18):   # decimale più corto nel buco [lo, hi)
+                    v = float(round(.5 * (lo + hi), cifre)) + 0.
+                    if lo <= v < hi:
+                        soglia = v
+                        break
+                if soglia is None:
+                    continue
+                xi = 'x%d' % i
+                rif = str(soglia) if j is None else ('x%d' % j if soglia == 0 else ('+', 'x%d' % j, str(soglia)))
+                f = ('if', ('<', rif, xi), fd, fs)            # x <= soglia: la formula di sotto
+                if not uguali(valori(f, X, c.n), y).all() or (len(w) and not uguali(valori(f, V, c.n), w).all()):
+                    continue
+                cond = '%s <= %s' % (c.nomi[i], ('%.12g' % soglia) if j is None else
+                                     (c.nomi[j] if soglia == 0 else '%s + %.12g' % (c.nomi[j], soglia)))
+                out.append(dict(tipo='ok', messaggio='soglia dagli esempi: %s fra %.12g e %.12g, scelta %.12g (%s); '
+                                'per fissarla meglio aggiungi esempi in quel tratto'
+                                % (nome(i, j), lo, hi, soglia, cond)))
+                c.formula, c.composta, c.pezzi_scelti = semplifica(f), None, []
+                c.origine = 'se/allora dagli esempi: se(%s, sotto, sopra), soglia fra %.12g e %.12g' % (cond, lo, hi)
+                return out
+        out.append(dict(tipo='ok', messaggio='soglia dagli esempi: nessuna trovata'))
+        return out
 
     @staticmethod
     def _valuta(c, f, env):
